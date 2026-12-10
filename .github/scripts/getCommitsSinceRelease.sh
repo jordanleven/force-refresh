@@ -1,17 +1,18 @@
 #!/bin/bash
-# Usage: getCommitsSinceRelease.sh <prev_tag>
+# Usage: getCommitsSinceRelease.sh <prev_tag> [head_rev]
 # Outputs a COMMITS heredoc to $GITHUB_OUTPUT, grouped by conventional commit type.
 # chore(release) commits are shown last under "Version Updates".
 
 set -euo pipefail
 
 PREV_TAG="${1:-}"
+HEAD_REV="${2:-HEAD}"
 REPO="https://github.com/jordanleven/force-refresh/commit"
 
 if [ -z "$PREV_TAG" ]; then
-  RAW=$(git log --no-merges --format='%h %s' HEAD)
+  RAW=$(git log --no-merges --format='%h %s' "$HEAD_REV")
 else
-  RAW=$(git log "${PREV_TAG}..HEAD" --no-merges --format='%h %s')
+  RAW=$(git log "${PREV_TAG}..${HEAD_REV}" --no-merges --format='%h %s')
 fi
 
 section() {
