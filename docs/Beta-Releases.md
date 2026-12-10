@@ -1,6 +1,6 @@
 # Beta Versions
 
-If you're encountering errors with Force Refresh, I may ask for you to download a beta release that contains bug fixes or other debugging features. Beta versions are distributed exclusively through GitHub. Each one is built from a pull request opened from a branch of the Force Refresh repository. If a link no longer works, install the latest public release or ask for a new beta.
+If you're encountering errors with Force Refresh, I may ask for you to download a beta release that contains bug fixes or other debugging features. Beta versions are distributed exclusively through GitHub. Each one is built from a pull request opened from a branch of the Force Refresh repository, and is deleted once that pull request is closed or merged, so download links stop working after that. If a link no longer works, install the latest public release or ask for a new beta.
 
 Beta versions are numbered after the release they lead up to, such as `3.3.0-beta.412.7`. WordPress treats a beta as older than the final release, so once that release is publicly available it will be offered as a normal update.
 
