@@ -43,6 +43,7 @@ const getWrapper = ({ isOpen = false } = {}) => mount(TroubleshootingDebugModal,
 
 describe('TroubleshootingDebugModal', () => {
   afterEach(() => {
+    jest.useRealTimers();
     document.body.innerHTML = '';
     jest.clearAllMocks();
   });
@@ -93,6 +94,114 @@ describe('TroubleshootingDebugModal', () => {
       await wrapper.setProps({ isOpen: true });
 
       expect(wrapper.find('.debug-modal__footer .button-primary').attributes('disabled')).toBeDefined();
+    });
+
+    it('keeps showing skeleton rows when reopened before the close reset runs', async () => {
+      jest.useFakeTimers();
+      getDebugEmailData.mockResolvedValueOnce({ code: 200, data: mockPayload });
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      await wrapper.vm.$nextTick();
+      await wrapper.setProps({ isOpen: false });
+      getDebugEmailData.mockReturnValue(new Promise(() => {}));
+      await wrapper.setProps({ isOpen: true });
+      jest.runAllTimers();
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.debug-modal__loading').exists()).toBe(true);
+    });
+  });
+
+  describe('Quick reopen', () => {
+    const flushPromises = () => new Promise((resolve) => { jest.requireActual('timers').setImmediate(resolve); });
+
+    it('renders the rows when the second fetch resolves before the close reset runs', async () => {
+      jest.useFakeTimers();
+      getDebugEmailData.mockResolvedValue({ code: 200, data: mockPayload });
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      await flushPromises();
+      await wrapper.setProps({ isOpen: false });
+      await wrapper.setProps({ isOpen: true });
+      await flushPromises();
+      jest.runAllTimers();
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.find('.debug-modal__loading').exists()).toBe(false);
+      expect(wrapper.findAll('.debug-modal__row')).toHaveLength(mockDebugData.length);
+    });
+
+    it('ignores a response from an earlier open', async () => {
+      let resolveFirst;
+      let resolveSecond;
+      getDebugEmailData
+        .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+        .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve; }));
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      await wrapper.setProps({ isOpen: false });
+      await wrapper.setProps({ isOpen: true });
+      resolveFirst({ code: 200, data: { ...mockPayload, debugData: mockDebugData.slice(0, 1) } });
+      await flushPromises();
+
+      expect(wrapper.find('.debug-modal__loading').exists()).toBe(true);
+      expect(wrapper.emitted('modal-was-closed')).toBeFalsy();
+
+      resolveSecond({ code: 200, data: mockPayload });
+      await flushPromises();
+
+      expect(wrapper.findAll('.debug-modal__row')).toHaveLength(mockDebugData.length);
+    });
+
+    it('does not close the reopened modal when an earlier fetch fails', async () => {
+      let resolveFirst;
+      getDebugEmailData
+        .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+        .mockReturnValueOnce(new Promise(() => {}));
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      await wrapper.setProps({ isOpen: false });
+      await wrapper.setProps({ isOpen: true });
+      resolveFirst(undefined);
+      await flushPromises();
+
+      expect(wrapper.emitted('modal-was-closed')).toBeFalsy();
+      expect(wrapper.find('.debug-modal__loading').exists()).toBe(true);
+    });
+
+    it('clears the form when reopened before the close reset runs', async () => {
+      jest.useFakeTimers();
+      getDebugEmailData.mockResolvedValue({ code: 200, data: mockPayload });
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      await flushPromises();
+      await wrapper.find('.debug-modal__field-input').setValue('https://wordpress.org/support/topic/test-topic/');
+      await wrapper.setProps({ isOpen: false });
+      await wrapper.setProps({ isOpen: true });
+      await flushPromises();
+
+      expect(wrapper.find('.debug-modal__field-input').element.value).toBe('');
+      expect(wrapper.find('.debug-modal__footer .button-primary').attributes('disabled')).toBeDefined();
+    });
+
+    it('ignores a response that arrives after unmount', async () => {
+      let resolveFetch;
+      getDebugEmailData.mockReturnValueOnce(new Promise((resolve) => { resolveFetch = resolve; }));
+      const wrapper = getWrapper({ isOpen: false });
+
+      await wrapper.setProps({ isOpen: true });
+      const { vm } = wrapper;
+      wrapper.unmount();
+      resolveFetch({ code: 200, data: mockPayload });
+      await flushPromises();
+
+      expect(vm.status).toBe('loading');
+      expect(vm.fetchedData).toBeNull();
     });
   });
 

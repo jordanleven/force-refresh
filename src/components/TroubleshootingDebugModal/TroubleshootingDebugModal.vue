@@ -214,33 +214,45 @@ export default {
   },
   watch: {
     async isOpen(val) {
+      // Each open gets its own request id. A response is applied only while
+      // its id is still current, so a fetch from an earlier open (or one that
+      // lands after the modal closed or unmounted) can't change the state.
+      this.fetchRequestId += 1;
+      const requestId = this.fetchRequestId;
+
       if (val) {
+        // A reopen within the close transition must not let the pending
+        // reset wipe the state of the new fetch, so cancel it and reset
+        // the form now instead.
+        clearTimeout(this.resetStateTimeout);
+        this.resetState();
         this.status = STATUS.LOADING;
         const result = await getDebugEmailData();
+        if (requestId !== this.fetchRequestId) return;
+
         const data = result?.data ?? null;
         if (!data) {
           this.onClose();
           return;
         }
         this.fetchedData = data;
-        this.requestError = '';
-        this.supportTopicUrlError = '';
         this.status = STATUS.IDLE;
       } else {
-        setTimeout(() => {
-          this.requestError = '';
-          this.status = STATUS.IDLE;
-          this.fetchedData = null;
-          this.supportTopicUrl = '';
-          this.supportTopicUrlError = '';
+        this.resetStateTimeout = setTimeout(() => {
+          this.resetState();
         }, 450);
       }
     },
   },
   created() {
+    this.fetchRequestId = 0;
     this.faCheck = faCheck;
     this.faCircleExclamation = faCircleExclamation;
     this.faCircleInfo = faCircleInfo;
+  },
+  beforeUnmount() {
+    clearTimeout(this.resetStateTimeout);
+    this.fetchRequestId += 1;
   },
   methods: {
     getPayloadRowLabel(row) {
@@ -284,6 +296,13 @@ export default {
     },
     onSupportTopicUrlInput() {
       this.requestError = '';
+      this.supportTopicUrlError = '';
+    },
+    resetState() {
+      this.requestError = '';
+      this.status = STATUS.IDLE;
+      this.fetchedData = null;
+      this.supportTopicUrl = '';
       this.supportTopicUrlError = '';
     },
   },

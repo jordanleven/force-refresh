@@ -173,21 +173,29 @@ test.describe('Admin', () => {
       });
 
       test('The modal shows a loading state while fetching data', async () => {
+        // Let the previous open's fetch finish so it can't land during this test.
+        await expect(page.locator('.debug-modal__rows')).toBeVisible({ timeout: 15_000 });
         await page.locator('[data-test="btn-cancel-debug-email"]').click();
         await expect(page.locator('.modal-window')).not.toBeVisible();
 
+        // Hold the fetch until the loading state is asserted so the response
+        // can't land before the assertion sees it.
+        let releaseRequest = () => {};
+        const requestReleased = new Promise<void>((resolve) => { releaseRequest = resolve; });
         await page.route('**/wp-json/force-refresh/v1/debug-email', async (route, request) => {
-          if (request.method() !== 'GET') {
-            await route.continue();
-            return;
+          if (request.method() === 'GET') {
+            await requestReleased;
           }
 
-          await page.waitForTimeout(750);
           await route.continue();
         }, { times: 1 });
 
-        await page.locator('[data-test="btn-submit-debug-info"]').click();
-        await expect(page.locator('.debug-modal__loading')).toBeVisible();
+        try {
+          await page.locator('[data-test="btn-submit-debug-info"]').click();
+          await expect(page.locator('.debug-modal__loading')).toBeVisible();
+        } finally {
+          releaseRequest();
+        }
       });
 
       test('The modal shows debug data rows after loading', async () => {
