@@ -1,0 +1,33 @@
+name: 'Review Marks'
+
+# Jordan's review process: the "Reviews Complete" check and the
+# agent-reviewed, jordan-reviewed and curated labels. The logic lives in
+# jordanleven/nedryland; see its docs/review-process.md.
+#
+# pull_request_target runs the base branch's copy of this file with a
+# writable token. The shared workflow never checks out or runs the pull
+# request's code.
+on:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+      - labeled
+      - unlabeled
+      - ready_for_review
+      - converted_to_draft
+  push:
+    branches: [ master, 'release--*' ]
+
+permissions: {}
+
+jobs:
+  review-marks:
+    name: Review Marks
+    uses: jordanleven/nedryland/.github/workflows/review-marks.yml@main
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
