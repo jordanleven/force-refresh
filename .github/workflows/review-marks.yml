@@ -19,7 +19,7 @@ on:
       - ready_for_review
       - converted_to_draft
   push:
-    branches: [ master ]
+    branches: [ master, 'release--*' ]
 
 permissions: {}
 
