@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 3.2.3 - 2026-12-13
+### Bug fix
+* Fix an issue where reopening the Submit Debug Report window right after closing it could lead to unexpected behavior.
+### Dependencies & security
+* Performance enhancements and bug fixes.
 ## 3.2.2 - 2026-11-17
 ### Dependencies & security
 * Performance enhancements and bug fixes.
