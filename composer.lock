@@ -280,16 +280,16 @@
         },
         {
             "name": "php-mock/php-mock",
-            "version": "2.7.0",
+            "version": "2.7.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-mock/php-mock.git",
-                "reference": "b59734f19765296bb0311942850d02288a224890"
+                "reference": "2b2cb49f1c4a2f5b7c0c68ae62c62fa64d8dd534"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/php-mock/php-mock/zipball/b59734f19765296bb0311942850d02288a224890",
-                "reference": "b59734f19765296bb0311942850d02288a224890",
+                "url": "https://api.github.com/repos/php-mock/php-mock/zipball/2b2cb49f1c4a2f5b7c0c68ae62c62fa64d8dd534",
+                "reference": "2b2cb49f1c4a2f5b7c0c68ae62c62fa64d8dd534",
                 "shasum": ""
             },
             "require": {
@@ -344,7 +344,7 @@
             ],
             "support": {
                 "issues": "https://github.com/php-mock/php-mock/issues",
-                "source": "https://github.com/php-mock/php-mock/tree/2.7.0"
+                "source": "https://github.com/php-mock/php-mock/tree/2.7.1"
             },
             "funding": [
                 {
@@ -352,7 +352,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-02-06T07:39:37+00:00"
+            "time": "2026-12-09T23:05:47+00:00"
         },
         {
             "name": "phpcsstandards/php_codesniffer",
