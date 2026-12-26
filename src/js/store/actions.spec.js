@@ -1,6 +1,7 @@
 import {
   deleteScheduledRefresh,
   getScheduledRefreshes,
+  requestSiteRefresh,
   scheduleRequestSiteRefresh,
 } from '../services/admin/forceRefreshAdminService.js';
 import actions from './actions.js';
@@ -19,6 +20,17 @@ jest.mock('../services/admin/forceRefreshAdminService.js', () => ({
 describe('Store Actions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('requestRefreshSite', () => {
+    it.each([
+      [true, 'accepts', { code: 201 }],
+      [false, 'rejects', { code: 403, message: 'Cookie check failed' }],
+      [false, 'does not answer', undefined],
+    ])('returns %s when the server %s the request', async (expected, _, response) => {
+      requestSiteRefresh.mockResolvedValue(response);
+      await expect(actions.requestRefreshSite()).resolves.toBe(expected);
+    });
   });
 
   describe('requestDeleteScheduledRefresh', () => {

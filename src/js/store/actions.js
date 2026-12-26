@@ -16,7 +16,7 @@ import {
  *
  * @return {bool} True if the returned response is a success.
  */
-const isSuccess = (response) => response?.code && [200, 201, 202].includes(response.code);
+const isSuccess = (response) => [200, 201, 202].includes(response?.code);
 
 export default {
   requestCronStatus: async ({ commit }) => {
@@ -36,7 +36,7 @@ export default {
     return success;
   },
   requestRefreshPost: (_, postId) => requestPostRefreshByPostID(postId),
-  requestRefreshSite: requestSiteRefresh,
+  requestRefreshSite: async () => isSuccess(await requestSiteRefresh()),
   requestScheduledRefresh: async ({ commit }, scheduledRefresh) => {
     const response = await scheduleRequestSiteRefresh(scheduledRefresh);
     const success = isSuccess(response);
