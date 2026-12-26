@@ -66,6 +66,8 @@ export default {
       return eolDate < todayAtMidnight;
     },
     versionIsOutdated() {
+      // The latest plugin version is unknown when WordPress.org can't be reached.
+      if (!this.versionRequired) return false;
       const versionSanitized = getSanitizedVersion(this.version);
       return !versionSatisfies(this.versionRequired, versionSanitized);
     },

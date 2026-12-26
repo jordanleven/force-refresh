@@ -105,4 +105,16 @@ describe('TroubleshootingVersions', () => {
       expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--error');
     });
   });
+
+  describe('Latest version', () => {
+    it.each(['', null])('stays readable when the latest version is unknown (%p)', (versionRequired) => {
+      const wrapper = getWrapper({ label: 'Force Refresh', version: '4.0.0', versionRequired });
+      expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--okay');
+    });
+
+    it('accepts an installed version newer than the remembered latest one', () => {
+      const wrapper = getWrapper({ label: 'Force Refresh', version: '4.0.0', versionRequired: '3.2.3' });
+      expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--okay');
+    });
+  });
 });

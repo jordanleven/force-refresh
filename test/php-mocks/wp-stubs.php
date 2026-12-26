@@ -15,6 +15,14 @@ if ( ! defined( 'WP_FORCE_REFRESH_CAPABILITY' ) ) {
     define( 'WP_FORCE_REFRESH_CAPABILITY', 'manage_options' );
 }
 
+if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+    define( 'MINUTE_IN_SECONDS', 60 );
+}
+
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
+    define( 'HOUR_IN_SECONDS', 3600 );
+}
+
 if ( ! defined( 'DAY_IN_SECONDS' ) ) {
     define( 'DAY_IN_SECONDS', 86400 );
 }
@@ -70,5 +78,11 @@ if ( ! function_exists( 'wp_delete_file' ) ) {
         if ( file_exists( $file ) ) {
             unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
         }
+    }
+}
+
+if ( ! function_exists( 'plugins_api' ) ) {
+    function plugins_api( $action, $args = array() ) {
+        return new WP_Error();
     }
 }
