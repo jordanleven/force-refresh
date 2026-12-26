@@ -30,6 +30,16 @@ Run `npm run dev` (watch mode) or `npm run build:dev`, then open the Force Refre
 
 Previewing leaves your saved last-seen version untouched, and it doesn't change `CHANGELOG.md` or the fragments. Restart `npm run dev` or re-run `npm run build:dev` after adding or editing a fragment, since watch mode only rebuilds the scripts. Production builds show the installed version's features instead; run `npm run changelog:build` to drop the unreleased version from `README.txt`.
 
+## Retaking the WordPress.org Screenshots
+
+With the development environment running, retake every plugin directory screenshot with one command:
+
+```sh
+npm run update:screenshots
+```
+
+It makes a development build, saves the images to `.wordpress-org`, and copies the captions from `screenshots/screenshots.config.ts` into `README.md`. Edit the captions there, not in `README.md`. The site name, dates and scheduled refreshes are made up, and the newest release notes, unreleased changes included, are shown as the installed version. Set `HEADLESS=true` to run it without opening a browser.
+
 ## Adding Release Notes
 
 This project uses [changie] to manage release notes.

@@ -30,7 +30,7 @@
     "test:e2e": "playwright test",
     "test:e2e:qa": "playwright test --config=playwright.config.qa.ts",
     "update:db": "./db/updateDatabases.sh",
-    "update:screenshots": "playwright test --config=playwright.config.screenshots.ts"
+    "update:screenshots": "npm run build:dev && playwright test --config=playwright.config.screenshots.ts"
   },
   "dependencies": {
     "@floating-ui/vue": "^2.0.2",

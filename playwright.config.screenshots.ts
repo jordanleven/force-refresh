@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { SCREENSHOT_TIMEZONE, SCREENSHOT_VIEWPORT } from './screenshots/screenshots.config';
 import { getAuthFile } from './test/e2e/helpers/constants';
 
 const INSTANCE = { name: 'WordPress 7.2', baseURL: 'http://wp7.force-refresh.localhost' };
@@ -27,7 +28,8 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         baseURL: INSTANCE.baseURL,
         storageState: getAuthFile(INSTANCE.baseURL),
-        viewport: { width: 1280, height: 831 },
+        viewport: SCREENSHOT_VIEWPORT,
+        timezoneId: SCREENSHOT_TIMEZONE,
         headless: process.env.HEADLESS === 'true',
       },
       dependencies: [`setup-${INSTANCE.name}`],

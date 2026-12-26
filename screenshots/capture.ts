@@ -1,7 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import { test, Page } from '@playwright/test';
-import { screenshots, ScreenshotAction, SCREENSHOT_VIEWPORT } from './screenshots.config';
+import { goToPluginSettings } from '../test/e2e/helpers/auth';
+import { getAuthFile } from '../test/e2e/helpers/constants';
+import {
+  screenshots,
+  ScreenshotAction,
+  SCREENSHOT_TIME,
+  SCREENSHOT_VIEWPORT,
+  SITE_DATA,
+} from './screenshots.config';
 
 const WORDPRESS_ORG_DIR = path.resolve(__dirname, '../.wordpress-org');
 const HIGHLIGHT_OVERLAY_OPACITY = 0.75;
@@ -134,24 +142,70 @@ function syncCaptions(): void {
   }
 }
 
-test('Capture WordPress.org screenshots', async ({ page }) => {
-  await screenshots.reduce<Promise<void>>(async (chain, definition, i) => {
-    await chain;
+/**
+ * Swaps in made-up site data before the plugin reads it, and shows the newest
+ * release in the release notes as installed so captures work ahead of a release.
+ */
+async function stageSiteData(page: Page, siteData: Record<string, unknown>): Promise<void> {
+  await page.addInitScript((data) => {
+    let staged: any;
+    Object.defineProperty(window, 'forceRefreshMain', {
+      configurable: true,
+      get: () => staged,
+      set: (value) => {
+        const { localData } = value;
+        const [version] = Object.keys(localData.releaseNotes);
+        const releaseNotes = Object.fromEntries(
+          Object.entries<any>(localData.releaseNotes)
+            .map(([key, release]) => [key, { ...release, isCurrentVersion: key === version }]),
+        );
+        const versions = { ...localData.versions, forceRefresh: { version, versionRequired: version } };
+        staged = {
+          ...value,
+          localData: {
+            ...localData,
+            releaseNotes,
+            versions,
+            whatsNewLastSeenVersion: version,
+            ...data,
+          },
+        };
+      },
+    });
+  }, siteData);
+  // Troubleshooting asks the server for the real last cron run; without an answer it keeps the made-up one.
+  await page.route('**/cron-status', (route) => route.abort());
+}
 
-    const viewport = definition.viewport ?? SCREENSHOT_VIEWPORT;
-    await page.setViewportSize(viewport);
+test.describe.configure({ mode: 'serial' });
 
-    await definition.actions.reduce(
+// WordPress draws the admin bar itself, so this is the one option that has to be saved.
+test.beforeAll(async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, storageState: getAuthFile(baseURL!) });
+  await goToPluginSettings(page);
+  if (!await page.locator('[data-test="btn-admin-bar-refresh"]').isVisible()) {
+    await page.locator('select[name="show-in-wp-admin-bar"]').selectOption({ label: 'Show' });
+    await page.locator('[data-test="btn-update-options"]').click();
+    await page.locator('[data-test="btn-admin-bar-refresh"]').waitFor();
+  }
+  await page.close();
+});
+
+screenshots.forEach(({ actions, siteData, viewport }, i) => {
+  test(`Capture screenshot-${i + 1}.png`, async ({ page }) => {
+    await page.setViewportSize(viewport ?? SCREENSHOT_VIEWPORT);
+    await page.clock.install({ time: SCREENSHOT_TIME });
+    await stageSiteData(page, { ...SITE_DATA, ...siteData });
+
+    await actions.reduce(
       (actionChain, action) => actionChain.then(() => runAction(page, action)),
       Promise.resolve(),
     );
 
-    const outputPath = path.join(WORDPRESS_ORG_DIR, `screenshot-${i + 1}.png`);
-    await page.screenshot({ path: outputPath });
+    await page.screenshot({ path: path.join(WORDPRESS_ORG_DIR, `screenshot-${i + 1}.png`) });
+  });
+});
 
-    console.log(`Captured screenshot-${i + 1}.png`);
-  }, Promise.resolve());
-
+test('Sync captions to readme.txt and README.md', () => {
   syncCaptions();
-  console.log('Captions synced to readme.txt and README.md');
 });
