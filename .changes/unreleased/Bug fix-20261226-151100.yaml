@@ -1,3 +1,0 @@
-kind: Bug fix
-body: Fix an issue where the Force Refresh page could take several seconds to open when WordPress.org was slow or could not be reached.
-time: 2026-12-26T15:11:00.000000-05:00

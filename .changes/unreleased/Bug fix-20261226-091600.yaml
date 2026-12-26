@@ -1,3 +1,0 @@
-kind: Bug fix
-body: Fix an issue where keyboard focus was lost after deleting a scheduled refresh.
-time: 2026-12-26T09:16:00.000000-05:00

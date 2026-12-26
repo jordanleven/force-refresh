@@ -1,3 +1,0 @@
-kind: Bug fix
-body: Fix an issue where screen readers did not say which version a release notes section was for.
-time: 2026-12-26T14:41:00.000000-05:00

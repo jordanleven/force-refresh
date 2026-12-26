@@ -1,3 +1,0 @@
-kind: Bug fix
-body: Fix an issue where a site behind a CDN could not switch its update method away from Static file.
-time: 2026-12-26T09:15:00.000000-05:00

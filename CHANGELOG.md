@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 4.0.0 - 2026-12-26
+### Feature (major)
+* The Force Refresh admin page has been redesigned. Refresh and Settings now have their own tabs, scheduling uses a new date and time picker, and release notes are easier to browse. <!-- icon: palette -->
+* What's New is now available any time from Settings. Open it to revisit the highlights of your current version. <!-- icon: gift -->
+### Changed (minor)
+* Add support for WordPress 7.2.
+### Bug fix
+* Fix an issue where a page stopped checking for refreshes until it was reloaded if the server answered a check with a JSON error, such as 429 (too many requests) or 503 (service unavailable). A page that missed a check while its tab was asleep, offline or in the back/forward cache now also checks as soon as it resumes, without checking more often than the refresh interval.
+* Fix an issue where code snippets on other WordPress admin pages could lose their spacing.
+* Fix an issue where a site behind a CDN could not switch its update method away from Static file.
+* Fix an issue where posts and pages on sites with plain permalinks did not check for refreshes when the update method was WordPress API.
+* Fix an issue where keyboard focus was lost after deleting a scheduled refresh.
+* Fix an issue where a refresh the site rejected was reported as sent.
+* Fix an issue where the settings saved message came back each time the page was reloaded.
+* Fix an issue where screen readers did not say which version a release notes section was for.
+* Fix an issue where the last refresh time disappeared when the page was reloaded. It now also covers scheduled refreshes and refreshes by other admins.
+* Fix an issue where Troubleshooting was blank when WordPress.org could not be reached.
+* Fix an issue where the Force Refresh page could take several seconds to open when WordPress.org was slow or could not be reached.
 ## 3.2.3 - 2026-12-13
 ### Bug fix
 * Fix an issue where reopening the Submit Debug Report window right after closing it could lead to unexpected behavior.

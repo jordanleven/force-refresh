@@ -1,3 +1,0 @@
-kind: Bug fix
-body: Fix an issue where the last refresh time disappeared when the page was reloaded. It now also covers scheduled refreshes and refreshes by other admins.
-time: 2026-12-26T15:00:00.000000-05:00
