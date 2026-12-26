@@ -10,6 +10,5 @@
 
 return array(
     'scheduledRefresh'           => true,
-    'troubleshootingTerminal'    => false,
     'troubleshootingSubmitDebug' => true,
 );

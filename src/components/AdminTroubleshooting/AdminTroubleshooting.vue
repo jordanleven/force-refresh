@@ -6,14 +6,8 @@
       @toggled="toggleDebugMode"
     />
 
-    <div
-      class="troubleshooting__content"
-      :class="classesContentGrid"
-    >
-      <div
-        class="troubleshooting__col-left"
-        :class="classesContentColumn"
-      >
+    <div class="troubleshooting__content">
+      <div class="troubleshooting__col-left">
         <div class="troubleshooting__card">
           <div class="troubleshooting__card-header">
             <span class="troubleshooting__card-title">{{ $t('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_HEADER_SITE_SETTINGS') }}</span>
@@ -26,18 +20,6 @@
             <span class="troubleshooting__card-title">{{ $t('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_HEADER_HEALTH') }}</span>
           </div>
           <TroubleshootingVersionsList :versions="versionsTroubleshootingInformation" />
-        </div>
-      </div>
-
-      <div
-        v-if="isTerminalEnabled"
-        class="troubleshooting__col-right"
-      >
-        <div class="troubleshooting__card troubleshooting__card--terminal">
-          <div class="troubleshooting__card-header">
-            <span class="troubleshooting__card-title">{{ $t('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_HEADER_CONSOLE') }}</span>
-          </div>
-          <TroubleshootingConsole />
         </div>
       </div>
     </div>
@@ -56,8 +38,7 @@
 
 <script>
 import VueTypes from 'vue-types';
-import { mapActions, mapGetters } from 'vuex';
-import TroubleshootingConsole from '@/components/TroubleshootingConsole/TroubleshootingConsole.vue';
+import { mapActions } from 'vuex';
 import TroubleshootingDebug from '@/components/TroubleshootingDebug/TroubleshootingDebug.vue';
 import TroubleshootingSettings from '@/components/TroubleshootingSettings/TroubleshootingSettings.vue';
 import TroubleshootingVersionsList from '@/components/TroubleshootingVersionsList/TroubleshootingVersionsList.vue';
@@ -65,7 +46,6 @@ import TroubleshootingVersionsList from '@/components/TroubleshootingVersionsLis
 export default {
   name: 'AdminTroubleshooting',
   components: {
-    TroubleshootingConsole,
     TroubleshootingDebug,
     TroubleshootingSettings,
     TroubleshootingVersionsList,
@@ -90,16 +70,6 @@ export default {
   },
   emits: ['debug-mode-was-updated', 'exit-troubleshooting'],
   computed: {
-    classesContentColumn() {
-      return [
-        this.isTerminalEnabled && 'troubleshooting__col-left--stacked',
-      ];
-    },
-    classesContentGrid() {
-      return [
-        this.isTerminalEnabled && 'troubleshooting__content--with-terminal',
-      ];
-    },
     debugInfo() {
       return {
         siteName: this.troubleshootingInfo.siteName,
@@ -113,9 +83,6 @@ export default {
       }
 
       return this.formatTimestamp(this.troubleshootingInfo.lastCronRun);
-    },
-    isTerminalEnabled() {
-      return this.isFeatureEnabled('troubleshootingTerminal');
     },
     versionsTroubleshootingInformation() {
       const { forceRefresh, php, wordPress } = this.troubleshootingInfo.versions;
@@ -176,7 +143,6 @@ export default {
         },
       ];
     },
-    ...mapGetters(['isFeatureEnabled']),
   },
   async created() {
     await this.requestCronStatus();
@@ -217,11 +183,6 @@ export default {
     grid-template-columns: 1fr;
     gap: var.$space-medium;
     align-items: start;
-
-    &--with-terminal {
-      grid-template-columns: 1fr 1.65fr;
-      align-items: stretch;
-    }
   }
 
   &__col-left {
@@ -229,31 +190,12 @@ export default {
     grid-template-columns: 1fr 1fr;
     gap: var.$space-medium;
     align-items: start;
-
-    &--stacked {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  &__col-right {
-    height: 100%;
   }
 
   &__card {
     @include utils.card-surface;
 
     padding-bottom: 0.25rem;
-
-    &--terminal {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-
-      :deep(.troubleshooting-console) {
-        flex: 1;
-        min-height: 0;
-      }
-    }
   }
 
   &__card-header {
