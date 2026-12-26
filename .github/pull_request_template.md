@@ -22,20 +22,17 @@ See Issue: [ISSUE_NUMBER](https://github.com/jordanleven/force-refresh/issues/IS
 
 ### Browser Testing
 
-- [ ] Mac: Safari 13
-- [ ] Mac: Safari 12
-- [ ] Mac: Chrome Latest
-- [ ] Mac: Firefox Latest
+Test the current version of each browser.
+
+- [ ] Mac: Chrome
+- [ ] Mac: Edge
+- [ ] Mac: Firefox
+- [ ] Mac: Safari
+- [ ] Windows: Chrome
 - [ ] Windows: Edge
-- [ ] Windows Chrome
 - [ ] Windows: Firefox
-- [ ] Windows: IE11
-- [ ] iOS 13: Safari
-- [ ] iOS 13: Chrome
-- [ ] iOS 12: Safari
-- [ ] iOS 12: Chrome
-- [ ] Android 9: Chrome
-- [ ] Android 8: Chrome
+- [ ] iOS: Safari
+- [ ] Android: Chrome
 
 ## Status
 <!--
