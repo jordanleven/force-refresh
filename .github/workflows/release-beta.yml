@@ -334,7 +334,7 @@ jobs:
     # Traefik v2.1.3 in docker-compose.yml can't route through. Unpin once
     # Traefik is upgraded.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs:
       - install-dependencies
       - set-variables

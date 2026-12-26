@@ -93,9 +93,12 @@ test.describe('Static file polling', () => {
 
     const visitorContext = await browser.newContext({ baseURL });
     const visitorPage = await visitorContext.newPage();
+    await visitorPage.clock.install();
     await visitorPage.goto('/');
 
-    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-force-refresh"]');
+    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-force-refresh"]', {
+      skipInterval: true,
+    });
 
     await visitorContext.close();
     await adminContext.close();
@@ -107,6 +110,7 @@ test.describe('Static file polling', () => {
   }) => {
     const visitorContext = await browser.newContext({ baseURL });
     const visitorPage = await visitorContext.newPage();
+    await visitorPage.clock.install();
     await visitorPage.goto('/');
 
     // Visitor is now polling via REST. Switch the admin to static file polling mid-session.
@@ -114,7 +118,9 @@ test.describe('Static file polling', () => {
     const adminPage = await adminContext.newPage();
     await enableStaticFilePolling(adminPage);
 
-    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-force-refresh"]');
+    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-force-refresh"]', {
+      skipInterval: true,
+    });
 
     await visitorContext.close();
     await adminContext.close();

@@ -6,6 +6,7 @@ import {
   Route,
 } from '@playwright/test';
 import { goToPluginPage, goToPluginSettings } from './helpers/auth';
+import { clickRefreshAndWaitForRequest } from './helpers/client';
 import { getAuthFile } from './helpers/constants';
 
 const REFRESH_INTERVAL_SELECTOR = 'select[name="refresh-interval"]';
@@ -17,22 +18,23 @@ const CHECK_TIMEOUT_MS = 30_000;
 const VERSION_REQUEST_PATTERN = /force-refresh\/v1\/current-version|force-refresh\/version\.json/;
 // Every failed check ends with exactly one REST request, whether or not the static file was tried first.
 const REST_REQUEST_PATTERN = /force-refresh\/v1\/current-version/;
+// The visitor's page runs on a fake clock that the tests move forward, so every
+// duration below is in page time. Requests still take real time.
+const CLOCK_STEP_MS = 1000;
 // A failed check must be observed within one polling interval, plus a buffer.
 const FAILED_CHECK_TIMEOUT = REFRESH_INTERVAL_MS + 15_000;
 // A network error is first retried within 5 seconds and then within 10.
 const FAST_RETRY_TIMEOUT = 20_000;
-// Once a version check has been answered again the reload follows at once.
-// The wait for that check is asserted separately for each kind of failure, so
-// this only has to allow for a slow page load.
-const RELOAD_AFTER_CHECK_TIMEOUT = 30_000;
-// Timers and the route handler run in different processes.
-const TIMING_TOLERANCE_MS = 1000;
+// In real time: covers advancing the clock and a slow page load.
+const RELOAD_TIMEOUT = 60_000;
+// In real time: how long an event may take to arrive once the clock has moved.
+const EVENT_TIMEOUT = 5_000;
 
 type VersionCheckFailure = {
   name: string;
   // How the version request fails while the outage lasts.
   fail: (_route: Route) => Promise<void>;
-  // How long after the outage ends a version check must have been answered.
+  // How long after the outage ends the visitor must have checked again.
   // The client never stops retrying, so this is the longest gap it can leave.
   recoveryCheckTimeout: number;
 };
@@ -84,9 +86,6 @@ async function setRefreshInterval(adminPage: Page, value: string) {
 }
 
 test.describe('Polling recovery', () => {
-  // Each test waits out a polling interval, an outage and the retry that ends it.
-  test.setTimeout(240_000);
-
   let originalRefreshInterval: string;
 
   test.beforeEach(async ({ browser, baseURL }) => {
@@ -110,21 +109,58 @@ test.describe('Polling recovery', () => {
   });
 
   /**
+   * Moves the page's clock forward in small steps until the condition is met.
+   * It stops as soon as a request is seen, so that the page's own time limits
+   * do not run out while a real server is answering.
+   */
+  async function advanceClockUntil(page: Page, condition: () => boolean, timeoutMs: number, message: string) {
+    for (let advancedMs = 0; advancedMs < timeoutMs && !condition(); advancedMs += CLOCK_STEP_MS) {
+      // Each step has to finish before the next one starts.
+      // eslint-disable-next-line no-await-in-loop
+      await page.clock.runFor(CLOCK_STEP_MS);
+    }
+
+    await expect.poll(condition, { message, timeout: EVENT_TIMEOUT }).toBe(true);
+  }
+
+  /**
    * Opens a visitor page whose first version check succeeds, then makes its
    * version checks fail in the given way until `endOutage` is called.
    */
   async function openVisitorDuringOutage(visitorPage: Page, failure: VersionCheckFailure) {
     let isVersionCheckFailing = false;
+    let recoveredCheckTime: number | null = null;
     const failedCheckTimes: number[] = [];
 
+    await visitorPage.clock.install();
+    // Notes the page time at which each version check is sent, which cannot be
+    // measured from here because the clock may have moved on by the time the
+    // route handler runs.
+    await visitorPage.addInitScript((pattern) => {
+      const originalFetch = window.fetch;
+      window.fetch = (...args) => {
+        if (new RegExp(pattern).test(String(args[0]))) {
+          document.documentElement.dataset.versionRequestedAt = String(Date.now());
+        }
+        return originalFetch(...args);
+      };
+    }, VERSION_REQUEST_PATTERN.source);
+
+    // Only read while the request is held, so the page cannot have reloaded.
+    const getRequestTime = async () => Number(
+      await visitorPage.evaluate(() => document.documentElement.dataset.versionRequestedAt),
+    );
+
     await visitorPage.route(VERSION_REQUEST_PATTERN, async (route) => {
-      if (!isVersionCheckFailing) {
-        await route.continue();
+      if (isVersionCheckFailing) {
+        if (REST_REQUEST_PATTERN.test(route.request().url())) failedCheckTimes.push(await getRequestTime());
+        await failure.fail(route);
         return;
       }
 
-      if (REST_REQUEST_PATTERN.test(route.request().url())) failedCheckTimes.push(Date.now());
-      await failure.fail(route);
+      const isFirstCheckAfterOutage = failedCheckTimes.length > 0 && recoveredCheckTime === null;
+      if (isFirstCheckAfterOutage) recoveredCheckTime = await getRequestTime();
+      await route.continue();
     });
 
     // Let the first check succeed so the visitor has a stored version to compare against.
@@ -134,43 +170,35 @@ test.describe('Polling recovery', () => {
     ]);
 
     isVersionCheckFailing = true;
-    await expect
-      .poll(() => failedCheckTimes.length, {
-        message: `a version check should fail with ${failure.name}`,
-        timeout: FAILED_CHECK_TIMEOUT,
-      })
-      .toBeGreaterThan(0);
+    await advanceClockUntil(
+      visitorPage,
+      () => failedCheckTimes.length > 0,
+      FAILED_CHECK_TIMEOUT,
+      `a version check should fail with ${failure.name}`,
+    );
 
     return {
       endOutage: () => { isVersionCheckFailing = false; },
       failedCheckTimes,
+      getRecoveredCheckTime: () => recoveredCheckTime,
     };
   }
 
   /**
    * Requests a refresh the visitor cannot see, ends the outage, and expects
    * the visitor to check again on its own and reload.
-   * @return The time at which the visitor's version check was answered again
+   * @return The page time at which the visitor checked again
    */
   async function expectReloadAfterOutage(
     adminPage: Page,
     visitorPage: Page,
     failure: VersionCheckFailure,
-    endOutage: () => void,
+    { endOutage, getRecoveredCheckTime }: Awaited<ReturnType<typeof openVisitorDuringOutage>>,
   ): Promise<number> {
-    await Promise.all([
-      adminPage.waitForResponse((r) => r.url().includes('force-refresh/v1/') && r.request().method() === 'POST'),
-      adminPage.locator('[data-test="btn-force-refresh"]').click(),
-    ]);
+    await clickRefreshAndWaitForRequest(adminPage, '[data-test="btn-force-refresh"]');
 
-    // Both waits start before the outage ends so that neither event is missed.
-    const answeredCheck = visitorPage.waitForResponse(
-      (r) => VERSION_REQUEST_PATTERN.test(r.url()) && r.ok(),
-      { timeout: failure.recoveryCheckTimeout },
-    );
-    const visitorReload = visitorPage.waitForEvent('load', {
-      timeout: failure.recoveryCheckTimeout + RELOAD_AFTER_CHECK_TIMEOUT,
-    });
+    // Starts before the outage ends so that the reload is not missed.
+    const visitorReload = visitorPage.waitForEvent('load', { timeout: RELOAD_TIMEOUT });
     // Reported by the `await` below; this only stops it surfacing as
     // unhandled when the version check assertion fails first.
     visitorReload.catch(() => {});
@@ -179,11 +207,15 @@ test.describe('Polling recovery', () => {
 
     // The check is asserted on its own so that a slow reload is not mistaken
     // for a visitor that stopped checking.
-    await answeredCheck;
-    const answeredAt = Date.now();
+    await advanceClockUntil(
+      visitorPage,
+      () => getRecoveredCheckTime() !== null,
+      failure.recoveryCheckTimeout,
+      `the visitor should check again after ${failure.name}`,
+    );
     await visitorReload;
 
-    return answeredAt;
+    return getRecoveredCheckTime()!;
   }
 
   async function openAdminAndVisitor(browser: Browser, baseURL: string) {
@@ -195,6 +227,8 @@ test.describe('Polling recovery', () => {
     const visitorPage = await visitorContext.newPage();
 
     const close = async () => {
+      // The reloaded page may still be checking its version.
+      await visitorPage.unrouteAll({ behavior: 'ignoreErrors' });
       await visitorContext.close();
       await adminContext.close();
     };
@@ -205,15 +239,19 @@ test.describe('Polling recovery', () => {
   test('visitor tab retries quickly and reloads after a network error', async ({ browser, baseURL }) => {
     const failure = FAILURES.networkError;
     const { adminPage, close, visitorPage } = await openAdminAndVisitor(browser, baseURL!);
-    const { endOutage, failedCheckTimes } = await openVisitorDuringOutage(visitorPage, failure);
+    const outage = await openVisitorDuringOutage(visitorPage, failure);
+    const { failedCheckTimes } = outage;
 
     // A request that never reached the server is retried well inside the polling interval.
-    await expect
-      .poll(() => failedCheckTimes.length, { timeout: FAST_RETRY_TIMEOUT })
-      .toBeGreaterThan(1);
+    await advanceClockUntil(
+      visitorPage,
+      () => failedCheckTimes.length > 1,
+      FAST_RETRY_TIMEOUT,
+      'the visitor should retry before the next poll is due',
+    );
     expect(failedCheckTimes[1] - failedCheckTimes[0]).toBeLessThan(REFRESH_INTERVAL_MS);
 
-    await expectReloadAfterOutage(adminPage, visitorPage, failure, endOutage);
+    await expectReloadAfterOutage(adminPage, visitorPage, failure, outage);
     await close();
   });
 
@@ -223,13 +261,14 @@ test.describe('Polling recovery', () => {
       baseURL,
     }) => {
       const { adminPage, close, visitorPage } = await openAdminAndVisitor(browser, baseURL!);
-      const { endOutage, failedCheckTimes } = await openVisitorDuringOutage(visitorPage, failure);
+      const outage = await openVisitorDuringOutage(visitorPage, failure);
+      const { failedCheckTimes } = outage;
 
-      const answeredAt = await expectReloadAfterOutage(adminPage, visitorPage, failure, endOutage);
+      const checkedAgainAt = await expectReloadAfterOutage(adminPage, visitorPage, failure, outage);
 
       // The server was failing, so it was asked again only when a poll was due.
       expect(failedCheckTimes).toHaveLength(1);
-      expect(answeredAt - failedCheckTimes[0]).toBeGreaterThanOrEqual(REFRESH_INTERVAL_MS - TIMING_TOLERANCE_MS);
+      expect(checkedAgainAt - failedCheckTimes[0]).toBeGreaterThanOrEqual(REFRESH_INTERVAL_MS);
       await close();
     });
   });
@@ -247,14 +286,17 @@ test.describe('Polling recovery', () => {
       if (request.failure()?.errorText.includes('ERR_ABORTED')) abortedVersionRequests.push(request.url());
     });
 
-    const { endOutage, failedCheckTimes } = await openVisitorDuringOutage(visitorPage, failure);
+    const outage = await openVisitorDuringOutage(visitorPage, failure);
+    const { failedCheckTimes } = outage;
 
     // The outage ends while the request is still open, so only the client
     // giving up on it and retrying can lead to the reload.
-    await expectReloadAfterOutage(adminPage, visitorPage, failure, endOutage);
+    const checkedAgainAt = await expectReloadAfterOutage(adminPage, visitorPage, failure, outage);
 
     expect(failedCheckTimes).toHaveLength(1);
     expect(abortedVersionRequests).toHaveLength(1);
+    // The whole time limit passed, and then a whole interval.
+    expect(checkedAgainAt - failedCheckTimes[0]).toBeGreaterThanOrEqual(CHECK_TIMEOUT_MS + REFRESH_INTERVAL_MS);
     await close();
   });
 });

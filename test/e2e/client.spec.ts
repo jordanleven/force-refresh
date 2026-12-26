@@ -5,7 +5,7 @@ import {
   waitForDebugModeDisabled,
   waitForDebugModeEnabled,
 } from './helpers/auth';
-import { triggerRefreshAndWaitForReload } from './helpers/client';
+import { clickRefreshAndWaitForRequest, triggerRefreshAndWaitForReload } from './helpers/client';
 import { getAuthFile } from './helpers/constants';
 
 test.describe('Client', () => {
@@ -34,6 +34,8 @@ test.describe('Client', () => {
     const visitorPage = await visitorContext.newPage();
     await visitorPage.goto('/');
 
+    // The one test that waits for a poll in real time, so that the suite does
+    // not rely on the fake clock alone.
     await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-force-refresh"]');
   });
 
@@ -71,6 +73,7 @@ test.describe('Client', () => {
         if (msg.type() === 'debug') consoleLogs.push(msg.text());
       });
 
+      await visitorPage.clock.install();
       await visitorPage.goto('/');
 
       // After the initial load resolves, any further load event is a reload
@@ -78,13 +81,19 @@ test.describe('Client', () => {
 
       await visitorPage.waitForTimeout(2000);
 
-      // Trigger refresh and wait for the conditions-met log
-      await adminPage.locator('[data-test="btn-force-refresh"]').click();
+      // The countdown is logged every 5 seconds until the next poll
+      await visitorPage.clock.runFor(10_000);
 
-      await visitorPage.waitForEvent('console', {
-        predicate: (msg) => msg.type() === 'debug' && msg.text().includes('Conditions met for reload but not executed'),
-        timeout: 35_000,
-      });
+      // Trigger refresh and wait for the conditions-met log
+      await clickRefreshAndWaitForRequest(adminPage, '[data-test="btn-force-refresh"]');
+
+      await Promise.all([
+        visitorPage.waitForEvent('console', {
+          predicate: (msg) => msg.type() === 'debug' && msg.text().includes('Conditions met for reload but not executed'),
+          timeout: 35_000,
+        }),
+        visitorPage.clock.fastForward(30_000),
+      ]);
 
       // Wait briefly to confirm no reload follows
       await visitorPage.waitForTimeout(2000);
@@ -125,8 +134,11 @@ test.describe('Client', () => {
 
     const visitorContext = await browser.newContext({ baseURL });
     const visitorPage = await visitorContext.newPage();
+    await visitorPage.clock.install();
     await visitorPage.goto('/');
 
-    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-admin-bar-refresh"]');
+    await triggerRefreshAndWaitForReload(adminPage, visitorPage, '[data-test="btn-admin-bar-refresh"]', {
+      skipInterval: true,
+    });
   });
 });
