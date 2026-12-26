@@ -74,6 +74,19 @@ test.describe('Admin', () => {
       await expect(page.locator('[data-test="btn-admin-bar-refresh"]')).toBeVisible();
     });
 
+    test('The saved notice does not come back when the page is reloaded', async ({ page }) => {
+      await goToPluginSettings(page);
+      const option = page.locator('select[name="show-in-wp-admin-bar"]');
+      const current = await option.locator('option:checked').innerText();
+      await option.selectOption({ label: current.trim() === 'Show' ? 'Hide' : 'Show' });
+      await page.locator('[data-test="btn-update-options"]').click();
+      await expect(page.locator('.notice-force-refresh')).toBeVisible();
+
+      await page.reload();
+      await expect(option).toBeVisible();
+      await expect(page.locator('.notice-force-refresh')).toHaveCount(0);
+    });
+
     test('Setting the option to Hide removes the admin bar button', async ({ page }) => {
       await goToPluginSettings(page);
       await page.selectOption('select[name="show-in-wp-admin-bar"]', { label: 'Hide' });
@@ -228,6 +241,14 @@ test.describe('Admin', () => {
         await expect(page.locator('.debug-modal__row').first()).toBeVisible();
       });
 
+      test('The scrolling area blends into the modal behind it', async () => {
+        const { shading, surface } = await page.locator('.modal--open').evaluate((modal) => ({
+          shading: getComputedStyle(modal.querySelector('.modal__inner')!).backgroundImage,
+          surface: getComputedStyle(modal).backgroundColor,
+        }));
+        expect(shading.split(surface)).toHaveLength(3);
+      });
+
       test('The send button is disabled when no URL is entered', async () => {
         await expect(page.locator('[data-test="btn-send-debug-email"]')).toBeDisabled();
       });
@@ -310,6 +331,10 @@ test.describe('Admin', () => {
 
       await expect.poll(() => popup.url()).toBe(expectedUrl);
       await popup.close();
+    });
+
+    test('Each release group is announced by its version', async () => {
+      await expect(firstToggle).toHaveAccessibleName(/^Version \d+\.\d+$/);
     });
 
     test('The newest minor version group is expanded by default', async () => {

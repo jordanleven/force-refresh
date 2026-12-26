@@ -245,8 +245,10 @@ $modal-exit-duration: 0.2s;
   pointer-events: auto;
 
   &--center {
+    --modal-surface: #{var.$white};
+
     max-height: min(70vh, 52rem);
-    background-color: var.$white;
+    background-color: var(--modal-surface);
     border-radius: utils.$card-radius-default;
     padding: 1rem;
     box-shadow: 0 1rem 3rem rgba(var.$black, 0.16);
@@ -267,7 +269,9 @@ $modal-exit-duration: 0.2s;
   }
 
   &--bottom-sheet {
-    background: var.$surface-subtle;
+    --modal-surface: #{var.$surface-subtle};
+
+    background: var(--modal-surface);
     box-shadow: 0 -1px 0 rgba(var.$black, 0.05), 0 -0.75rem 3.75rem rgba(var.$black, 0.18);
     border-top: 1px solid rgba(var.$black, 0.06);
     max-height: 88vh;
@@ -340,15 +344,17 @@ $modal-exit-duration: 0.2s;
 .modal__inner--scrollable {
   overflow: scroll;
   -webkit-overflow-scrolling: touch;
+
+  // The first two layers hide the shadows at either end, so they match the modal behind them.
   background:
     linear-gradient(
-      white 30%,
-      rgb(255, 255, 255, 0%)
+      var(--modal-surface) 30%,
+      transparent
     ) center top,
 
     linear-gradient(
-      rgb(255, 255, 255, 0%),
-      white 70%
+      transparent,
+      var(--modal-surface) 70%
     ) center bottom,
 
     radial-gradient(

@@ -7,7 +7,6 @@ import {
   getGroupedMinorReleaseNotes,
   getMinorVersionHeaderDate,
   getMinorVersionLabel,
-  getMinorVersionToggleLabel,
   hasMinorVersionGrouping,
   isMinorVersionExpanded,
   getWhatsNewFeatures,
@@ -155,19 +154,6 @@ describe('AdminReleaseNotesConfig', () => {
         minorVersion: '2.16',
         releases: [],
       })).toBe('');
-    });
-  });
-  describe('getMinorVersionToggleLabel', () => {
-    it('returns the hide label when the section is expanded', () => {
-      const vm = createVm({
-        expandedMinorVersions: {
-          2.16: true,
-        },
-      });
-      expect(getMinorVersionToggleLabel(vm, '2.16')).toBe('RELEASE_NOTES.MINOR_VERSION_HIDE:{}');
-    });
-    it('returns the show label when the section is collapsed', () => {
-      expect(getMinorVersionToggleLabel(createVm(), '2.16')).toBe('RELEASE_NOTES.MINOR_VERSION_SHOW:{}');
     });
   });
 });

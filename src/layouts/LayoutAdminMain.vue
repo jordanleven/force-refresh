@@ -223,9 +223,12 @@ export default {
       this.releaseNotesPageActive = true;
     },
     checkForOptionsUpdated() {
-      if (window.location.href.indexOf('optionsUpdated') > -1) {
-        this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_UPDATED_SUCCESS'));
-      }
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('optionsUpdated')) return;
+      this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_UPDATED_SUCCESS'));
+      // Drop the marker so the next reload doesn't announce the same save again.
+      url.searchParams.delete('optionsUpdated');
+      window.history.replaceState({}, '', url);
     },
 
     async deleteScheduledRefresh(timestamp) {

@@ -554,3 +554,43 @@ describe('restores Settings after reload and keeps successful settings saves on 
     expect(window.location.hash).toBe('');
   });
 });
+
+describe('after a save that reloads the page', () => {
+  const mountAt = (url) => {
+    window.history.replaceState({}, '', url);
+    return shallowMount(LayoutAdminMain, {
+      global: buildVueTestGlobals({
+        plugins: [createStore({
+          featureFlags: {},
+          refreshOptions: {},
+          scheduledRefreshes: [],
+          versions: { forceRefresh: { version: '3.2.1' }, php: {}, wordPress: {} },
+        })],
+      }),
+      props: { releaseNotes: {} },
+    });
+  };
+  const savedUrl = '/wp-admin/tools.php?page=force_refresh&optionsUpdated#settings';
+  let wrapper;
+  afterEach(() => {
+    wrapper.unmount();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('confirms the save', () => {
+    wrapper = mountAt(savedUrl);
+    expect(wrapper.vm.notificationMessage.message).toBe('ADMIN_NOTIFICATIONS.SITE_SETTINGS_UPDATED_SUCCESS');
+  });
+
+  it('removes only its own marker from the URL', () => {
+    wrapper = mountAt(savedUrl);
+    const { hash, pathname, search } = window.location;
+    expect(pathname + search + hash).toBe('/wp-admin/tools.php?page=force_refresh#settings');
+  });
+
+  it('stays quiet on the next reload', () => {
+    mountAt(savedUrl).unmount();
+    wrapper = mountAt(window.location.href);
+    expect(wrapper.vm.isAdminNotificationSet).toBe(false);
+  });
+});

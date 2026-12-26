@@ -58,7 +58,6 @@
             <button
               type="button"
               class="release-note-group__toggle"
-              :aria-label="getMinorVersionToggleLabel(group.minorVersion)"
               :aria-expanded="isMinorVersionExpanded(group.minorVersion)"
               :data-test="`toggle-release-note-group-${groupIndex}`"
               @click="toggleMinorVersionGroup(group.minorVersion)"
@@ -220,7 +219,6 @@ import {
   getFlatReleaseNotes,
   getGroupedMinorReleaseNotes,
   getMinorVersionLabel,
-  getMinorVersionToggleLabel,
   hasMinorVersionGrouping,
   isMinorVersionExpanded,
   parseReleaseNote,
@@ -304,9 +302,6 @@ export default {
     },
     getMinorVersionLabel(minorVersion) {
       return getMinorVersionLabel(this, minorVersion);
-    },
-    getMinorVersionToggleLabel(minorVersion) {
-      return getMinorVersionToggleLabel(this, minorVersion);
     },
     getReleaseNoteText(note) {
       return parseReleaseNote(note).text;

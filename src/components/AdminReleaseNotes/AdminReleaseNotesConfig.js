@@ -158,14 +158,6 @@ export function isMinorVersionExpanded(vm, minorVersion) {
   return !!vm.expandedMinorVersions[minorVersion];
 }
 
-export function getMinorVersionToggleLabel(vm, minorVersion) {
-  if (isMinorVersionExpanded(vm, minorVersion)) {
-    return vm.$t('RELEASE_NOTES.MINOR_VERSION_HIDE');
-  }
-
-  return vm.$t('RELEASE_NOTES.MINOR_VERSION_SHOW');
-}
-
 export function getMinorVersionHeaderDate(group) {
   if (!group?.releases?.length) {
     return '';

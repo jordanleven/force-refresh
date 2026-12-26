@@ -161,3 +161,16 @@ it('closes the overlay with its parent', async () => {
   await wrapper.setProps({ isOpen: false });
   expect(wrapper.find('.modal-window').classes()).not.toContain('modal-window--open');
 });
+
+it('names each release group after its version and leaves its state to aria-expanded', async () => {
+  const wrapper = create({
+    historyOnly: true,
+    releaseNotes: { ...releaseNotes, '3.1.0': { date: '2026-05-16', notes: [] } },
+  });
+  const toggle = () => wrapper.find('[data-test="toggle-release-note-group-0"]');
+  expect(toggle().attributes('aria-label')).toBeUndefined();
+  expect(toggle().text()).toBe('RELEASE_NOTES.MINOR_VERSION_LABEL|minorVersion=3.2');
+  expect(toggle().attributes('aria-expanded')).toBe('true');
+  await toggle().trigger('click');
+  expect(toggle().attributes('aria-expanded')).toBe('false');
+});
