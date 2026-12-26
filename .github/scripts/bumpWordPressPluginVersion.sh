@@ -6,8 +6,8 @@ getCurrentPackageVersion() {
 }
 
 bumpVersionPlugin() {
-  package_version=$(getCurrentPackageVersion)
-  perl -pi -e "s/(?<=Version: ).*/${package_version}/g" ${MAIN_FILE}
+  package_version=$(getCurrentPackageVersion) && [ -n "$package_version" ] &&
+  perl -pi -e "s/(?<=Version: ).*/${package_version}/g" ${MAIN_FILE} &&
   git add $MAIN_FILE
 }
 

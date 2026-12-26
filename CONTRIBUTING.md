@@ -54,7 +54,9 @@ This generates `README.txt` locally without committing anything. Inspect it, the
 
 ## Cutting a Release
 
-**Beta release** (from a branch of this repository with an open pull request — for testing and previewing release notes):
+### Beta Release
+
+From a branch of this repository with an open pull request, for testing and previewing release notes:
 
 ```sh
 npm run release:beta
@@ -67,18 +69,41 @@ The workflow builds the pull request's head commit, runs linting, unit tests and
 - The version is set on the runner as `<next version>-beta.<PR>.<run number>`, for example `3.3.0-beta.412.7`. It sorts below the final `3.3.0` release, so sites running a beta are offered the release when it ships. The next version comes from the unreleased changie fragments, or is the next patch version when the pull request has none, so every pull request can get a beta.
 - The prerelease is tagged on the pull request's head commit, and the pull request keeps only its latest beta. Its betas are deleted when it closes.
 - The prerelease shows upcoming release notes (from changie fragments, or a note that there are none) alongside the commit log since the last stable release, and a comment on the pull request links to the download.
-- The workflow sets a **Beta Release** status on the head commit so you can see which commit the latest beta was built from. It is informational and not required to merge. A new commit has no status until you release a beta for it.
+- The workflow sets a **Beta Release** status on the head commit so you can see which commit the latest beta was built from. It must be successful before the pull request can merge (see below). A new commit has no status until you release a beta for it.
 
 Branches created before this workflow existed need to be rebased onto `master` first, since the workflow runs the beta scripts from the branch.
 
-**Production release** (from `master` only):
+### Every Merge Needs a Beta
 
-```sh
-npm run release              # version auto-detected from fragment kinds
-npm run release -- --minor   # or override the bump level explicitly
+GitHub refuses any commit on `master` whose **Beta Release** status isn't successful. This applies to everyone, including admins, and to local pushes as well as the merge button. A refused push changes nothing and shows:
+
+```text
+remote: error: GH013: Repository rule violations found for refs/heads/master.
+remote: - Required status check "Beta Release" is expected.
+ ! [remote rejected] master -> master (push declined due to repository rule violations)
 ```
 
-The script will block if no unreleased fragments exist, show the computed next version, and ask for confirmation before committing, tagging, and pushing. CI handles the rest.
+The message ends in `is expected` when the commit has no beta, `is pending` while one is building, and `is failing` when it didn't complete. To fix it, release a beta from the pull request's branch, wait for it to pass (about 11 minutes), and push again:
+
+```sh
+gh pr checkout <PR>
+npm run release:beta
+```
+
+- Only the last commit you push needs the status, and it must be the exact commit the beta was built from. Rebasing, squashing or amending makes a new commit that needs a new beta, so do that first and release the beta last.
+- Dependabot pull requests need a beta too, and another one each time Dependabot rebases them. Combining several updates into one pull request needs only one beta.
+- Pull requests from forks can't get a beta. To merge one, push its commits to a branch of this repository and open a pull request from there.
+- Betas are deleted when their pull request closes, but the status stays on the commit.
+
+### Production Release
+
+From an up-to-date `master` with no local changes:
+
+```sh
+npm run release
+```
+
+The script blocks if there are no unreleased fragments, then asks you to choose the next version. The release commit doesn't get a beta, so the script pushes it to a temporary branch, sets its **Beta Release** status, and then pushes `master` and the version tag together. If a step is refused, nothing is released, and your local `master` and the temporary branch are cleaned up. If the connection drops during the final push, the script tells you how to check whether the release went out. CI handles the rest.
 
 [Docker]: https://www.docker.com
 [changie]: https://changie.dev/
