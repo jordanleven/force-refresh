@@ -228,6 +228,7 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
             'Successfully retrieved scheduled refreshes.',
             array(
                 'scheduled_refreshes' => self::get_scheduled_refreshes(),
+                'last_site_refresh'   => Refresh_Service::get_last_site_refresh(),
             )
         );
     }

@@ -79,3 +79,41 @@ export function formatScheduledRefreshLabel(timestamp, currentTimestamp = Math.f
 
   return baseLabel;
 }
+
+// WordPress reports either a named zone or, for a manual setting, an offset that older browsers can't format.
+function getSiteTimezone(siteTimezone) {
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):(\d{2})$/.exec(siteTimezone ?? '') ?? [];
+  if (sign) {
+    const offset = (Number(hours) * 60 + Number(minutes)) * (sign === '-' ? -1 : 1);
+    const offsetName = `${sign}${Number(hours)}${minutes === '00' ? '' : `:${minutes}`}`;
+    return { name: offset ? `UTC${offsetName}` : 'UTC', offset, timeZone: 'UTC' };
+  }
+
+  try {
+    const [{ value: name }] = Intl.DateTimeFormat('en-US', { timeZone: siteTimezone || 'UTC', timeZoneName: 'longGeneric' })
+      .formatToParts()
+      .filter(({ type }) => type === 'timeZoneName');
+    return { name: /^GMT(\+00:00)?$/.test(name) ? 'UTC' : name, offset: 0, timeZone: siteTimezone || 'UTC' };
+  } catch {
+    // The browser doesn't know this zone.
+    return { name: 'UTC', offset: 0, timeZone: 'UTC' };
+  }
+}
+
+export function getLastSiteRefreshLabel(timestamp, siteTimezone, now = Date.now()) {
+  const { name, offset, timeZone } = getSiteTimezone(siteTimezone);
+  const formatDate = (time) => new Date(time + offset * 60000).toLocaleDateString('en-US', {
+    day: 'numeric', month: 'long', timeZone, year: 'numeric',
+  });
+  const refreshedAt = timestamp * 1000;
+  const date = formatDate(refreshedAt);
+
+  return {
+    date,
+    isToday: date === formatDate(now),
+    time: new Date(refreshedAt + offset * 60000).toLocaleTimeString('en-US', {
+      hour: 'numeric', minute: '2-digit', timeZone,
+    }),
+    timezone: name,
+  };
+}

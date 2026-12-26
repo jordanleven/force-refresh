@@ -594,3 +594,33 @@ describe('after a save that reloads the page', () => {
     expect(wrapper.vm.isAdminNotificationSet).toBe(false);
   });
 });
+
+describe('when a scheduled refresh leaves the list', () => {
+  const ranAt = 1777862400;
+  const sync = async ({ lastSiteRefresh, listed = [], now = ranAt }) => {
+    jest.useFakeTimers({ now: now * 1000 });
+    const context = {
+      lastSiteRefresh: null,
+      requestScheduledRefreshes: jest.fn(async () => {
+        Object.assign(context, { lastSiteRefresh, scheduledRefreshes: listed });
+      }),
+      scheduledRefreshes: [{ id: 'first', timestamp: ranAt }],
+    };
+    await LayoutAdminMain.methods.syncScheduledRefreshes.call(context);
+    jest.runAllTimers();
+    return context.requestScheduledRefreshes;
+  };
+  afterEach(() => jest.useRealTimers());
+
+  it.each([null, ranAt - 60])('asks once more when its time is not recorded yet (%s)', async (lastSiteRefresh) => {
+    expect(await sync({ lastSiteRefresh })).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['its time has arrived', { lastSiteRefresh: ranAt }],
+    ['it is still listed', { lastSiteRefresh: null, listed: [{ id: 'first', timestamp: ranAt }] }],
+    ['it was removed before it was due', { lastSiteRefresh: null, now: ranAt - 60 }],
+  ])('does not ask again when %s', async (_, options) => {
+    expect(await sync(options)).toHaveBeenCalledTimes(1);
+  });
+});

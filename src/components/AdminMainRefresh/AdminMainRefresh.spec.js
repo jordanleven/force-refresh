@@ -82,7 +82,7 @@ it('hides success for a previously recorded refresh', async () => {
   jest.useFakeTimers();
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
-    props: { lastRefreshAt: new Date('2026-10-18T10:00:00Z'), scheduledRefreshes: [], siteName: 'Test Site' },
+    props: { lastSiteRefresh: 1792317600, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   try {
     expect(wrapper.find('.refresh-hero__success').exists()).toBe(false);
@@ -96,7 +96,7 @@ it('hides success while refreshing', async () => {
   jest.useFakeTimers();
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
-    props: { lastRefreshAt: new Date('2026-10-18T10:00:00Z'), scheduledRefreshes: [], siteName: 'Test Site' },
+    props: { lastSiteRefresh: 1792317600, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   try {
     await wrapper.setProps({ isRefreshing: true });
@@ -107,11 +107,11 @@ it('hides success while refreshing', async () => {
   }
 });
 
-it('hides success when a request finishes without a new refresh date', async () => {
+it('hides success when a request finishes without an accepted refresh', async () => {
   jest.useFakeTimers();
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
-    props: { lastRefreshAt: new Date('2026-10-18T10:00:00Z'), scheduledRefreshes: [], siteName: 'Test Site' },
+    props: { lastSiteRefresh: 1792317600, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   try {
     await wrapper.setProps({ isRefreshing: true });
@@ -123,16 +123,16 @@ it('hides success when a request finishes without a new refresh date', async () 
   }
 });
 
-it('shows success when the refresh date changes', async () => {
+it('shows success when a refresh is accepted', async () => {
   jest.useFakeTimers();
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
-    props: { lastRefreshAt: new Date('2026-10-18T10:00:00Z'), scheduledRefreshes: [], siteName: 'Test Site' },
+    props: { lastSiteRefresh: 1792317600, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   try {
     await wrapper.setProps({ isRefreshing: true });
     await wrapper.setProps({ isRefreshing: false });
-    await wrapper.setProps({ lastRefreshAt: new Date('2026-10-18T10:01:00Z') });
+    await wrapper.setProps({ requestedRefreshCount: 1 });
     expect(wrapper.find('.refresh-hero__success').exists()).toBe(true);
   } finally {
     wrapper.unmount();
@@ -144,12 +144,12 @@ it('clears the success message after its timeout', async () => {
   jest.useFakeTimers();
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
-    props: { lastRefreshAt: new Date('2026-10-18T10:00:00Z'), scheduledRefreshes: [], siteName: 'Test Site' },
+    props: { lastSiteRefresh: 1792317600, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   try {
     await wrapper.setProps({ isRefreshing: true });
     await wrapper.setProps({ isRefreshing: false });
-    await wrapper.setProps({ lastRefreshAt: new Date('2026-10-18T10:01:00Z') });
+    await wrapper.setProps({ requestedRefreshCount: 1 });
     jest.advanceTimersByTime(3200);
     await wrapper.vm.$nextTick();
     expect(wrapper.find('.refresh-hero__success').exists()).toBe(false);
@@ -182,7 +182,7 @@ it('explains the visitor reload interval after success', async () => {
     props: { refreshInterval: 30, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   const description = () => wrapper.find('[data-test="refresh-hero-description"]').text();
-  await wrapper.setProps({ lastRefreshAt: new Date('2026-10-18T10:01:00Z') });
+  await wrapper.setProps({ requestedRefreshCount: 1 });
   expect(description()).toBe('REDESIGN.REFRESH_SENT_DESCRIPTION|refreshIntervalUnit=seconds,refreshIntervalValue=30');
   wrapper.unmount();
 });
@@ -199,4 +199,42 @@ it('keeps the heading out of the live region', () => {
     global: buildVueTestGlobals(), props: { scheduledRefreshes: [], siteName: 'Test Site' },
   });
   expect(wrapper.find('[aria-live] h2').exists()).toBe(false);
+});
+
+describe('last site refresh', () => {
+  const lastSiteRefresh = Date.parse('2026-12-26T19:41:00Z') / 1000;
+  const mountAt = (now, props = {}) => {
+    jest.useFakeTimers({ now: new Date(now) });
+    return shallowMount(AdminMainRefresh, {
+      global: buildVueTestGlobals(),
+      props: {
+        lastSiteRefresh, scheduledRefreshes: [], siteName: 'Test Site', siteTimezone: 'America/New_York', ...props,
+      },
+    });
+  };
+  const status = (wrapper) => wrapper.find('.refresh-hero__status').text();
+  let wrapper;
+  afterEach(() => {
+    wrapper.unmount();
+    jest.useRealTimers();
+  });
+
+  it('shows only the time on the same day', () => {
+    wrapper = mountAt('2026-12-26T20:00:00Z');
+    expect(status(wrapper)).toBe('REDESIGN.LAST_REFRESH|date=December 26, 2026,time=2:41 PM,timezone=Eastern Time');
+  });
+
+  it('adds the date when midnight passes on the site with the page open', async () => {
+    wrapper = mountAt('2026-12-27T04:59:30Z');
+    expect(status(wrapper)).toMatch(/^REDESIGN\.LAST_REFRESH\|/);
+    await jest.advanceTimersByTimeAsync(60000);
+    expect(status(wrapper)).toMatch(/^REDESIGN\.LAST_REFRESH_DATE\|date=December 26, 2026,/);
+  });
+
+  it('follows a scheduled refresh without claiming this admin sent it', async () => {
+    wrapper = mountAt('2026-12-26T20:00:00Z');
+    await wrapper.setProps({ lastSiteRefresh: lastSiteRefresh + 600 });
+    expect(status(wrapper)).toContain('time=2:51 PM');
+    expect(wrapper.find('.refresh-hero__success').exists()).toBe(false);
+  });
 });

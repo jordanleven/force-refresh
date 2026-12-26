@@ -69,7 +69,7 @@
           {{ $t('FORM_BUTTONS_GENERIC.FORCE_REFRESH_SITE_SCHEDULE') }}
         </button>
       </div>
-      <p v-if="lastRefreshAt" class="refresh-hero__status">
+      <p v-if="lastSiteRefresh" class="refresh-hero__status">
         {{ refreshStatus }}
       </p>
     </div>
@@ -87,6 +87,7 @@ import VueTypes from 'vue-types';
 import AdminScheduledRefreshList from '../AdminScheduledRefreshList/AdminScheduledRefreshList.vue';
 import Icon from '@/components/Icon/Icon.vue';
 import { getRefreshIntervalUnitAndValue } from '@/js/utilities/getRefreshIntervalUnitAndValue.js';
+import { getLastSiteRefreshLabel } from './AdminMainRefreshUtils.js';
 
 export default {
   name: 'AdminMainRefresh',
@@ -94,10 +95,12 @@ export default {
   props: {
     isRefreshing: VueTypes.bool.def(false),
     isScheduledRefreshEnabled: VueTypes.bool.def(false),
-    lastRefreshAt: VueTypes.object.def(null),
+    lastSiteRefresh: VueTypes.number,
     refreshInterval: VueTypes.number,
+    requestedRefreshCount: VueTypes.number.def(0),
     scheduledRefreshes: VueTypes.array,
     siteName: VueTypes.string.isRequired,
+    siteTimezone: VueTypes.string,
   },
   emits: [
     'delete-scheduled-refresh',
@@ -106,7 +109,13 @@ export default {
     'schedule-refresh-requested',
   ],
   data() {
-    return { isLogoSpinning: false, justRefreshed: false, successTimeoutId: null };
+    return {
+      clockIntervalId: null,
+      isLogoSpinning: false,
+      justRefreshed: false,
+      now: Date.now(),
+      successTimeoutId: null,
+    };
   },
   computed: {
     forceRefreshDirections() {
@@ -129,9 +138,8 @@ export default {
       };
     },
     refreshStatus() {
-      if (!this.lastRefreshAt) return '';
-      const time = this.lastRefreshAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      return this.$t('REDESIGN.LAST_REFRESH', { time });
+      const { isToday, ...label } = getLastSiteRefreshLabel(this.lastSiteRefresh, this.siteTimezone, this.now);
+      return this.$t(isToday ? 'REDESIGN.LAST_REFRESH' : 'REDESIGN.LAST_REFRESH_DATE', label);
     },
   },
   watch: {
@@ -139,8 +147,10 @@ export default {
       // Requests often finish in a few milliseconds; keep spinning until the current turn completes.
       if (refreshing) this.isLogoSpinning = true;
     },
-    lastRefreshAt(value, previous) {
-      if (!value || value === previous) return;
+    lastSiteRefresh() {
+      this.now = Date.now();
+    },
+    requestedRefreshCount() {
       window.clearTimeout(this.successTimeoutId);
       this.justRefreshed = true;
       this.successTimeoutId = window.setTimeout(() => {
@@ -148,7 +158,14 @@ export default {
       }, 3200);
     },
   },
+  mounted() {
+    // Adds the date to the last refresh when midnight passes with the page open.
+    this.clockIntervalId = window.setInterval(() => {
+      this.now = Date.now();
+    }, 60000);
+  },
   beforeUnmount() {
+    window.clearInterval(this.clockIntervalId);
     window.clearTimeout(this.successTimeoutId);
   },
   methods: {

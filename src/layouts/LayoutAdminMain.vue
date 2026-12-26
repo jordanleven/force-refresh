@@ -63,7 +63,9 @@
           :refresh-options="refreshOptions"
           :scheduled-refreshes="scheduledRefreshes"
           :site-name="siteName"
-          :last-refresh-at="lastRefreshAt"
+          :site-timezone="siteTimezone"
+          :last-site-refresh="lastSiteRefresh"
+          :requested-refresh-count="requestedRefreshCount"
           :refresh-interval="refreshInterval"
           :initial-tab="mainActiveTab"
           :is-refreshing="isRefreshing"
@@ -105,6 +107,7 @@ import VueTypes from 'vue-types';
 import { mapActions, mapGetters } from 'vuex';
 import AdminHeaderBadge from '@/components/AdminHeaderBadge/AdminHeaderBadge.vue';
 import AdminMain from '@/components/AdminMain/AdminMain.vue';
+import { isScheduledRefreshImminent } from '@/components/AdminMainRefresh/AdminMainRefreshUtils.js';
 import AdminNotification from '@/components/AdminNotification/AdminNotification.vue';
 import AdminReleaseNotes from '@/components/AdminReleaseNotes/AdminReleaseNotes.vue';
 import {
@@ -116,6 +119,8 @@ import {
 import AdminScheduleRefresh from '@/components/AdminScheduleRefresh/AdminScheduleRefresh.vue';
 import AdminTroubleshooting from '@/components/AdminTroubleshooting/AdminTroubleshooting.vue';
 import { versionSatisfies, getSanitizedVersion, isDevelopmentVersion } from '@/js/admin/compare-versions.js';
+
+const LAST_REFRESH_RETRY_IN_MILLISECONDS = 5000;
 
 const isTroubleshootingViewActiveOnLoad = () => (
   typeof window !== 'undefined' && window.location.hash === '#troubleshooting'
@@ -137,12 +142,12 @@ export default {
   data() {
     return {
       isRefreshing: false,
-      lastRefreshAt: null,
       mainActiveTab: ['#settings', '#troubleshooting'].includes(window.location.hash) ? 'settings' : 'refresh',
       notificationMessage: {},
       pageTransitionName: null,
       releaseHistoryActive: false,
       releaseNotesPageActive: false,
+      requestedRefreshCount: 0,
       scheduleRefreshError: null,
       scheduleRefreshPageActive: false,
       scheduleRefreshSubmitting: false,
@@ -191,11 +196,13 @@ export default {
       'detectedCdn',
       'isDebugActive',
       'isFeatureEnabled',
+      'lastSiteRefresh',
       'refreshFromAdminBar',
       'refreshInterval',
       'refreshOptions',
       'scheduledRefreshes',
       'siteName',
+      'siteTimezone',
       'troubleshootingInformation',
       'whatsNewLastSeenVersion',
       'wordPressNonce',
@@ -293,7 +300,7 @@ export default {
         if (success) {
           // The refresh card confirms success inline, so only failures use the page notice.
           this.notificationMessageClear();
-          this.lastRefreshAt = new Date();
+          this.requestedRefreshCount += 1;
         } else {
           this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SITE_REFRESHED_FAILURE'));
         }
@@ -331,7 +338,15 @@ export default {
       this.scheduleRefreshVisit += 1;
     },
     async syncScheduledRefreshes() {
+      const due = this.scheduledRefreshes.filter(({ timestamp }) => isScheduledRefreshImminent(timestamp));
       await this.requestScheduledRefreshes();
+      // WordPress takes a refresh off the list just before running it, so its time can arrive a moment later.
+      const isTimeMissing = due.some(({ id, timestamp }) => (
+        !this.scheduledRefreshes.some((refresh) => refresh.id === id) && (this.lastSiteRefresh ?? 0) < timestamp
+      ));
+      if (isTimeMissing) {
+        window.setTimeout(() => this.requestScheduledRefreshes().catch(() => {}), LAST_REFRESH_RETRY_IN_MILLISECONDS);
+      }
     },
     async updateDebugMode(newValue) {
       const success = await this.updateForceRefreshDebugMode(newValue);

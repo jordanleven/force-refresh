@@ -59,7 +59,8 @@ class Api_Handler_Admin_Refresh_Site extends Api_Handler_Admin implements Api_Ha
             \WP_Http::CREATED,
             'You\'ve successfully requested all browsers to refresh',
             array(
-                'new_site_version' => $site_version,
+                'new_site_version'  => $site_version,
+                'last_site_refresh' => Refresh_Service::get_last_site_refresh(),
             )
         );
     }

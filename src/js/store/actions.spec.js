@@ -43,7 +43,16 @@ describe('Store Actions', () => {
       [false, 'does not answer', undefined],
     ])('returns %s when the server %s the request', async (expected, _, response) => {
       requestSiteRefresh.mockResolvedValue(response);
-      await expect(actions.requestRefreshSite()).resolves.toBe(expected);
+      const commit = jest.fn();
+      await expect(actions.requestRefreshSite({ commit })).resolves.toBe(expected);
+      expect(commit).toHaveBeenCalledTimes(expected ? 1 : 0);
+    });
+
+    it('keeps the time the server recorded', async () => {
+      const commit = jest.fn();
+      requestSiteRefresh.mockResolvedValue({ code: 201, data: { last_site_refresh: 1777862400 } });
+      await actions.requestRefreshSite({ commit });
+      expect(commit).toHaveBeenCalledWith('SET_LAST_SITE_REFRESH', 1777862400);
     });
   });
 
@@ -167,6 +176,7 @@ describe('Store Actions', () => {
       const response = {
         code: 200,
         data: {
+          last_site_refresh: 1777862340,
           scheduled_refreshes: scheduledRefreshes,
         },
       };
@@ -177,6 +187,7 @@ describe('Store Actions', () => {
 
       expect(getScheduledRefreshes).toHaveBeenCalled();
       expect(commit).toHaveBeenCalledWith('SET_SCHEDULED_REFRESHES', scheduledRefreshes);
+      expect(commit).toHaveBeenCalledWith('SET_LAST_SITE_REFRESH', 1777862340);
       expect(result).toBe(true);
     });
 

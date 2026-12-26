@@ -355,6 +355,34 @@ test.describe('Schedule Refresh', () => {
   });
 
   test.describe('Cron execution', () => {
+    test('A scheduled refresh updates the last refresh time on an open page', async ({ page }) => {
+      await goToPluginPage(page);
+      const scheduledDate = new Date(Date.now() + 10_000);
+      await scheduleRefreshViaApi(page, scheduledDate);
+      // Start without a time, so the line can only come from the open page asking again.
+      await page.addInitScript(() => {
+        let data: any;
+        Object.defineProperty(window, 'forceRefreshMain', {
+          get: () => data,
+          set: (value) => { data = { ...value, localData: { ...value.localData, lastSiteRefresh: null } }; },
+        });
+      });
+      await page.reload();
+      await expect(page.locator('.scheduled-refreshes__list li')).toHaveCount(1);
+      await expect(page.locator('.refresh-hero__status')).toHaveCount(0);
+
+      const pageLearnsNewTime = page.waitForResponse(async (response) => {
+        if (!response.url().endsWith('/schedule-site-version')) return false;
+        const { data } = await response.json();
+        return data.last_site_refresh >= Math.floor(scheduledDate.getTime() / 1000);
+      }, { timeout: 45_000 });
+      await page.waitForTimeout(11_000);
+      await page.request.get('/wp-cron.php?doing_wp_cron');
+      await pageLearnsNewTime;
+      await expect(page.locator('.refresh-hero__status')).toContainText('Last refreshed at');
+      await expect(page.locator('.scheduled-refreshes__list li')).toHaveCount(0);
+    });
+
     test('A scheduled refresh changes the site version when cron runs', async ({ page }) => {
       // Capture the current site version from the visitor-facing page.
       await page.goto('/');

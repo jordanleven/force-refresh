@@ -19,6 +19,7 @@ use JordanLeven\Plugins\ForceRefresh\Services\Debug_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Eol_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Feature_Flag_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Options_Storage_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Refresh_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Whats_New_Service;
 
 // The name of the main admin JS file.
@@ -120,10 +121,12 @@ function get_localized_data(): array {
             'siteId'                      => get_current_blog_id(),
             'scheduledRefreshes'          => Api_Handler_Admin_Schedule_Refresh_Site::get_scheduled_refreshes(),
             'lastCronRun'                 => Api_Handler_Admin_Schedule_Refresh_Site::get_last_cron_run(),
+            'lastSiteRefresh'             => Refresh_Service::get_last_site_refresh(),
             // Create a nonce for the user.
             'nonce'                       => wp_create_nonce( 'wp_rest' ),
             'adminEndpoints'              => get_admin_api_endpoints(),
             'siteName'                    => get_bloginfo(),
+            'siteTimezone'                => wp_timezone_string(),
             'targetMain'                  => '#' . HTML_ID_MAIN,
             'targetAdminBar'              => '#' . HTML_ID_REFRESH_FROM_MENUBAR,
             'targetAdminMetaBox'          => '#' . HTML_ID_META_BOX,

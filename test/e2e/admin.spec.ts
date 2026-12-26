@@ -62,6 +62,13 @@ test.describe('Admin', () => {
       test('A successful refresh does not also show a page notice', async () => {
         await expect(page.locator('.notice-force-refresh.notice-success')).toHaveCount(0);
       });
+
+      test('The last refresh time is still there after a reload', async () => {
+        const status = await page.locator('.refresh-hero__status').innerText();
+        await page.reload();
+        await expect(page.locator('.refresh-hero__status')).toHaveText(status);
+        await expect(page.locator('.refresh-hero__success')).toHaveCount(0);
+      });
     });
   });
 
@@ -80,7 +87,8 @@ test.describe('Admin', () => {
       const current = await option.locator('option:checked').innerText();
       await option.selectOption({ label: current.trim() === 'Show' ? 'Hide' : 'Show' });
       await page.locator('[data-test="btn-update-options"]').click();
-      await expect(page.locator('.notice-force-refresh')).toBeVisible();
+      // Saving this option reloads the page first.
+      await expect(page.locator('.notice-force-refresh')).toBeVisible({ timeout: 15_000 });
 
       await page.reload();
       await expect(option).toBeVisible();

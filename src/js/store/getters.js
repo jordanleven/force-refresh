@@ -3,6 +3,7 @@ export default {
   featureFlags: ({ featureFlags }) => featureFlags,
   isDebugActive: ({ settings }) => settings.isDebugActive,
   isFeatureEnabled: ({ featureFlags }) => (flag) => Boolean(featureFlags?.[flag]),
+  lastSiteRefresh: ({ site }) => site.lastSiteRefresh,
   refreshFromAdminBar: ({ settings }) => settings.refreshFromAdminBar,
   refreshInterval: ({ settings }) => settings.refreshInterval,
   refreshOptions: ({ settings }, getters) => ({
@@ -14,6 +15,7 @@ export default {
   }),
   scheduledRefreshes: ({ site }) => site.scheduledRefreshes,
   siteName: ({ site }) => site.siteName,
+  siteTimezone: ({ site }) => site.siteTimezone,
   troubleshootingInformation: (_, getters) => ({
     ...getters.troubleshootingInformationSettings,
     ...getters.troubleshootingInformationVersions,

@@ -3,6 +3,7 @@ import {
   formatScheduledRefreshDateLabel,
   formatScheduledRefreshTimeLabel,
   getScheduledRefreshCountdownLabel,
+  getLastSiteRefreshLabel,
   getScheduledRefreshDateKey,
   formatScheduledRefreshLabel,
   getSecondsUntilScheduledRefresh,
@@ -95,5 +96,34 @@ describe('AdminMainRefreshUtils', () => {
     it('returns a stable date key for grouping scheduled refreshes', () => {
       expect(getScheduledRefreshDateKey(TIMESTAMP_EXPECTED)).toBe('2024-01-24');
     });
+  });
+});
+
+describe('getLastSiteRefreshLabel', () => {
+  const refreshedAt = Date.parse('2026-12-26T23:30:00Z') / 1000;
+  const label = (timezone, now = '2026-12-26T23:40:00Z') => getLastSiteRefreshLabel(refreshedAt, timezone, Date.parse(now));
+
+  it.each([
+    ['America/New_York', 'December 26, 2026', '6:30 PM', 'Eastern Time'],
+    ['UTC', 'December 26, 2026', '11:30 PM', 'UTC'],
+    ['+00:00', 'December 26, 2026', '11:30 PM', 'UTC'],
+    ['+05:30', 'December 27, 2026', '5:00 AM', 'UTC+5:30'],
+    ['-03:00', 'December 26, 2026', '8:30 PM', 'UTC-3'],
+    ['Not/AZone', 'December 26, 2026', '11:30 PM', 'UTC'],
+    [undefined, 'December 26, 2026', '11:30 PM', 'UTC'],
+  ])('uses the site time zone %s', (siteTimezone, date, time, timezone) => {
+    expect(label(siteTimezone)).toEqual({
+      date, isToday: true, time, timezone,
+    });
+  });
+
+  it.each([
+    ['America/New_York', '2026-12-27T04:59:00Z', true],
+    ['America/New_York', '2026-12-27T05:00:00Z', false],
+    ['UTC', '2026-12-27T00:00:00Z', false],
+    ['+05:30', '2026-12-27T18:29:00Z', true],
+    ['+05:30', '2026-12-27T18:30:00Z', false],
+  ])('ends the day at midnight in %s (%s)', (siteTimezone, now, isToday) => {
+    expect(label(siteTimezone, now).isToday).toBe(isToday);
   });
 });

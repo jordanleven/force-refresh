@@ -38,7 +38,16 @@ export default {
   },
   requestMarkWhatsNewSeen: async () => isSuccess(await markWhatsNewSeen()),
   requestRefreshPost: (_, postId) => requestPostRefreshByPostID(postId),
-  requestRefreshSite: async () => isSuccess(await requestSiteRefresh()),
+  requestRefreshSite: async ({ commit }) => {
+    const response = await requestSiteRefresh();
+    const success = isSuccess(response);
+
+    if (success) {
+      commit('SET_LAST_SITE_REFRESH', response.data?.last_site_refresh ?? null);
+    }
+
+    return success;
+  },
   requestScheduledRefresh: async ({ commit }, scheduledRefresh) => {
     const response = await scheduleRequestSiteRefresh(scheduledRefresh);
     const success = isSuccess(response);
@@ -58,6 +67,8 @@ export default {
 
     if (success) {
       commit('SET_SCHEDULED_REFRESHES', response.data.scheduled_refreshes ?? []);
+      // The list is reloaded while a scheduled refresh runs, so this picks up its time too.
+      commit('SET_LAST_SITE_REFRESH', response.data.last_site_refresh ?? null);
     }
 
     return success;

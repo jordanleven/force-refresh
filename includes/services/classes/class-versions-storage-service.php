@@ -30,14 +30,15 @@ class Versions_Storage_Service {
      *
      * @param string $new_version The new site version.
      *
-     * @return void
+     * @return bool True when the version was saved.
      */
-    public static function set_site_version( string $new_version ): void {
+    public static function set_site_version( string $new_version ): bool {
         // Remove the old option.
         delete_option( self::OPTION_SITE_VERSION );
         // Add the new option.
-        add_option( self::OPTION_SITE_VERSION, $new_version );
+        $is_saved = (bool) add_option( self::OPTION_SITE_VERSION, $new_version );
         self::maybe_sync_version_file( array( 'site' => $new_version ) );
+        return $is_saved;
     }
 
     /**

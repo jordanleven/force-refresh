@@ -14,9 +14,11 @@ export default (localizedData) => ({
   site: {
     isMultiSite: localizedData.isMultiSite,
     lastCronRun: localizedData.lastCronRun ?? null,
+    lastSiteRefresh: localizedData.lastSiteRefresh ?? null,
     scheduledRefreshes: localizedData.scheduledRefreshes,
     siteId: localizedData.siteId,
     siteName: localizedData.siteName,
+    siteTimezone: localizedData.siteTimezone ?? null,
     siteUrl: localizedData.siteUrl,
     versionForceRefreshInstalled: localizedData.versions.forceRefresh.version,
     versionForceRefreshRequired: localizedData.versions.forceRefresh.versionRequired,

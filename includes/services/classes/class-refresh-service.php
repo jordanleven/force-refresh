@@ -15,17 +15,31 @@ use JordanLeven\Plugins\ForceRefresh\Services\Versions_Storage_Service;
  */
 class Refresh_Service {
 
+    const OPTION_LAST_SITE_REFRESH = 'force_refresh_last_site_refresh';
+
     /**
-     * Generate a new version, persist it as the site version, increment the
-     * site refresh counter, and return the new version.
+     * Generate a new version, persist it as the site version, record when that
+     * happened, increment the site refresh counter, and return the new version.
      *
      * @return string The new site version.
      */
     public static function update_version_site(): string {
         $version = self::get_new_version();
-        Versions_Storage_Service::set_site_version( $version );
+        if ( Versions_Storage_Service::set_site_version( $version ) ) {
+            update_option( self::OPTION_LAST_SITE_REFRESH, time() );
+        }
         Refresh_Counter_Service::increment_site_refresh_count();
         return $version;
+    }
+
+    /**
+     * Get when the whole site was last refreshed, by an admin or on schedule.
+     *
+     * @return int|null Unix timestamp, or null when no refresh has been recorded.
+     */
+    public static function get_last_site_refresh(): ?int {
+        $value = get_option( self::OPTION_LAST_SITE_REFRESH, null );
+        return $value ? (int) $value : null;
     }
 
     /**

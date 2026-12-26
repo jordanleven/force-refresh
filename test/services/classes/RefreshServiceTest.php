@@ -77,6 +77,7 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->clear_option_map();
         self::$mock_update_option->resetInvocationIndex();
+        self::$mock_add_option->set_return_value( true );
     }
 
     public static function tearDownAfterClass(): void {
@@ -169,5 +170,38 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         $args = self::$mock_update_option->get_last_invocation_arguments();
         $this->assertSame( 'force_refresh_refresh_count_page', $args[0] );
         $this->assertSame( 6, $args[1]['42'] );
+    }
+
+    /**
+     * A site refresh records its Unix time, which doesn't depend on the site's time zone.
+     */
+    public function testSiteRefreshRecordsItsTime(): void {
+        $before = time();
+        Refresh_Service::update_version_site();
+
+        list( $option, $value ) = self::$mock_update_option->get_invocation_arguments( 0 );
+        $this->assertSame( 'force_refresh_last_site_refresh', $option );
+        $this->assertGreaterThanOrEqual( $before, $value );
+        $this->assertLessThanOrEqual( time(), $value );
+    }
+
+    /**
+     * A site refresh that could not be saved leaves the previous time alone.
+     */
+    public function testSiteRefreshThatFailsToSaveRecordsNoTime(): void {
+        self::$mock_add_option->set_return_value( false );
+        Refresh_Service::update_version_site();
+
+        $this->assertSame( 'force_refresh_refresh_count_site', self::$mock_update_option->get_invocation_arguments( 0 )[0] );
+    }
+
+    /**
+     * The last site refresh is null until one is recorded.
+     */
+    public function testLastSiteRefreshIsNullUntilRecorded(): void {
+        $this->assertNull( Refresh_Service::get_last_site_refresh() );
+
+        self::$mock_get_option->set_option_value( 'force_refresh_last_site_refresh', '1798314060' );
+        $this->assertSame( 1798314060, Refresh_Service::get_last_site_refresh() );
     }
 }

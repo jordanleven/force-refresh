@@ -13,6 +13,9 @@ export default {
   SET_LAST_CRON_RUN: (state, lastCronRun) => {
     state.site.lastCronRun = lastCronRun;
   },
+  SET_LAST_SITE_REFRESH: (state, lastSiteRefresh) => {
+    state.site.lastSiteRefresh = lastSiteRefresh;
+  },
   SET_REFRESH_INTERVAL: (state, updatedRefreshInterval) => {
     state.settings.refreshInterval = updatedRefreshInterval;
   },

@@ -24,7 +24,9 @@
       <AdminMainRefresh
         class="force-refresh__main"
         :site-name="siteName"
-        :last-refresh-at="lastRefreshAt"
+        :site-timezone="siteTimezone"
+        :last-site-refresh="lastSiteRefresh"
+        :requested-refresh-count="requestedRefreshCount"
         :refresh-interval="refreshInterval"
         :is-refreshing="isRefreshing"
         :is-scheduled-refresh-enabled="isScheduledRefreshEnabled"
@@ -72,11 +74,13 @@ export default {
     initialTab: VueTypes.oneOf(['refresh', 'settings']).def('refresh'),
     isRefreshing: VueTypes.bool.def(false),
     isScheduledRefreshEnabled: VueTypes.bool.def(false),
-    lastRefreshAt: VueTypes.object.def(null),
+    lastSiteRefresh: VueTypes.number,
     refreshInterval: VueTypes.number,
     refreshOptions: VueTypes.object.isRequired,
+    requestedRefreshCount: VueTypes.number.def(0),
     scheduledRefreshes: VueTypes.array,
     siteName: VueTypes.string.isRequired,
+    siteTimezone: VueTypes.string,
   },
   emits: [
     'delete-scheduled-refresh',
