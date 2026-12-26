@@ -20,11 +20,33 @@ it('submits changed settings exactly once through the form', async () => {
   }]]);
 });
 
-it('disables static file polling controls behind a CDN', async () => {
-  const wrapper = shallowMount(AdminMainOptions, {
-    global: buildVueTestGlobals(), props: { detectedCdn: 'Cloudflare', refreshOptions: props },
+describe('update method behind a CDN', () => {
+  const mountBehindCdn = (detectedCdn = 'Cloudflare') => shallowMount(AdminMainOptions, {
+    global: buildVueTestGlobals(), props: { detectedCdn, refreshOptions: { ...props, useStaticFilePolling: true } },
   });
-  expect(wrapper.find('[data-test="select-static-file-polling"]').attributes('disabled')).toBeDefined();
+  const getSelect = (wrapper) => wrapper.find('[data-test="select-static-file-polling"]');
+  const getDisabledOptions = (wrapper) => getSelect(wrapper).findAll('option').map(({ element }) => element.disabled);
+
+  it('disables only the static file option', () => {
+    const wrapper = mountBehindCdn();
+    expect(getSelect(wrapper).element.disabled).toBe(false);
+    expect(getDisabledOptions(wrapper)).toEqual([true, false]);
+  });
+
+  it('enables both options without a CDN', () => {
+    expect(getDisabledOptions(mountBehindCdn(null))).toEqual([false, false]);
+  });
+
+  it('keeps a saved static file choice selected', () => {
+    expect(getSelect(mountBehindCdn()).element.selectedIndex).toBe(0);
+  });
+
+  it('saves a switch from static file to the WordPress API', async () => {
+    const wrapper = mountBehindCdn();
+    await getSelect(wrapper).findAll('option')[1].setSelected();
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('options-were-updated')[0][0].useStaticFilePolling).toBe(false);
+  });
 });
 
 it('rejects settings with an out-of-bounds custom interval', async () => {

@@ -66,9 +66,8 @@
               v-model="optionSelectedUseStaticFilePolling"
               name="use-static-file-polling"
               data-test="select-static-file-polling"
-              :disabled="isUsingCdn"
             >
-              <option :value="true">
+              <option :value="true" :disabled="isUsingCdn">
                 {{ $t('ADMIN_SETTINGS.OPTION_UPDATE_METHOD_STATIC_FILE') }}
               </option>
               <option :value="false">
