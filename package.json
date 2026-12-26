@@ -87,7 +87,6 @@
     "stylelint-config-recommended-vue": "^2.0.0",
     "stylelint-config-standard": "^41.1.0",
     "stylelint-config-standard-scss": "^18.0.0",
-    "stylelint-processor-html": "^1.0.0",
     "typescript": "^6.0.3",
     "url-loader": "^4.1.1",
     "vue-eslint-parser": "^10.4.2",
@@ -98,7 +97,25 @@
     "webpack-livereload-plugin": "^3.0.2"
   },
   "overrides": {
-    "flatted": "^3.4.2"
+    "flatted": "^3.4.2",
+    "@jest/reporters": {
+      "glob": "^14.0.6"
+    },
+    "jest-config": {
+      "glob": "^14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.6"
+    },
+    "js-beautify": {
+      "glob": "^14.0.6"
+    },
+    "test-exclude": {
+      "glob": "^14.0.6"
+    },
+    "htmlparser2": {
+      "domutils": "^4.1.0"
+    }
   },
   "engines": {
     "node": ">=22.11.0",
