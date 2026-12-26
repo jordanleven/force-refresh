@@ -19,7 +19,8 @@ async function dismissWordPressInterstitials(page: Page): Promise<void> {
     const upgradeButton = page.locator('.button.button-large');
     if (await upgradeButton.isVisible()) {
       await upgradeButton.click();
-      await page.waitForURL(/upgrade\.php/, { timeout: LOGIN_TIMEOUT_MS });
+      // Leaving before this page loads would cancel the upgrade.
+      await page.waitForURL(/upgrade\.php\?step=1/, { timeout: LOGIN_TIMEOUT_MS });
     }
     await page.goto('/wp-admin/');
     await page.waitForURL(/wp-admin/, { timeout: LOGIN_TIMEOUT_MS });
@@ -38,9 +39,12 @@ export async function loginAsAdmin(page: Page): Promise<void> {
     await page.click('#wp-submit');
     // eslint-disable-next-line no-await-in-loop
     await page.waitForURL(/wp-admin|admin-email-confirm|upgrade\.php/, { timeout: LOGIN_TIMEOUT_MS }).catch(() => {});
+    // Logging in can end on the admin email reminder, which hides a database upgrade that's still due.
+    // eslint-disable-next-line no-await-in-loop
+    await page.goto('/wp-admin/');
     // eslint-disable-next-line no-await-in-loop
     await dismissWordPressInterstitials(page);
-    if (page.url().includes('wp-admin')) return;
+    if (new URL(page.url()).pathname.startsWith('/wp-admin')) return;
   }
   throw new Error(`Failed to reach wp-admin after ${LOGIN_MAX_ATTEMPTS} login attempts`);
 }

@@ -4,7 +4,7 @@ set -euo pipefail
 case "${1:-}" in
   wp5) expected_version=5.9.19 ;;
   wp6) expected_version=6.9.10 ;;
-  wp7|qa) expected_version=7.1.3 ;;
+  wp7|qa) expected_version=7.2 ;;
   *) echo "Usage: $0 {wp5|wp6|wp7|qa}" >&2; exit 2 ;;
 esac
 
@@ -24,8 +24,8 @@ mkdir -p "$backup_dir"
 
 case "$1" in
   wp5) image=force-refresh-wordpress-wp5:5.9.19 ;;
-  wp6) image=force-refresh-wordpress-wp6:6.9.10-php8.3.36 ;;
-  *) image=wordpress:7.1.3-php8.3-apache@sha256:e5a724ec7ad9055f48b2941ac1b674b08e77ed60edb8937a6254fb89ec45ddf7 ;;
+  wp6) image=force-refresh-wordpress-wp6:6.9.10-php8.3.38 ;;
+  *) image=wordpress:7.2.0-php8.3-apache@sha256:02ef7e6591ddaf2d34d17412c4b2119a49097a125739e59ff4cac4c7866e47e8 ;;
 esac
 
 if [[ "$1" == wp5 || "$1" == wp6 ]]; then
