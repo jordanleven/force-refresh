@@ -1,5 +1,5 @@
 <template>
-  <div v-if="scheduledRefreshes.length > 0" class="scheduled-refreshes">
+  <div v-if="scheduledRefreshes.length > 0" ref="list" class="scheduled-refreshes">
     <h3>
       {{ scheduledRefreshesHeader
       }}
@@ -94,6 +94,7 @@ export default {
   },
   emits: [
     'delete-scheduled-refresh',
+    'focused-refresh-removed',
     'scheduled-refreshes-sync-requested',
   ],
   data() {
@@ -141,6 +142,7 @@ export default {
       deep: true,
       handler() {
         this.scheduleScheduledRefreshTimers();
+        this.keepFocusWhenRefreshIsRemoved();
       },
 
     },
@@ -193,6 +195,26 @@ export default {
       return this.$t('SCHEDULE_REFRESH.SCHEDULED_REFRESH_TIMING_SECONDS', {
         count: countdownLabel.secondsUntilRefresh,
 
+      });
+    },
+    getDeleteButtons() {
+      return [...(this.$refs.list?.querySelectorAll('.button-link-delete') ?? [])];
+    },
+    // Runs before the list re-renders, while the removed refresh's button is still there and focused.
+    keepFocusWhenRefreshIsRemoved() {
+      const focusedIndex = this.getDeleteButtons().indexOf(document.activeElement);
+      if (focusedIndex === -1) return;
+
+      const focusedButton = document.activeElement;
+      this.$nextTick(() => {
+        if (focusedButton.isConnected) return;
+
+        const buttons = this.getDeleteButtons().filter(({ disabled }) => !disabled);
+        // Dropping below the grouping minimum redraws every button, so look for the same refresh first.
+        const nextButton = buttons.find(({ dataset }) => dataset.test === focusedButton.dataset.test)
+          ?? buttons[Math.min(focusedIndex, buttons.length - 1)];
+        if (nextButton) nextButton.focus();
+        else this.$emit('focused-refresh-removed');
       });
     },
     scheduleScheduledRefreshTimers() {

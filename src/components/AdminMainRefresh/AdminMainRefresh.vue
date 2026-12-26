@@ -46,10 +46,11 @@
       </p>
       <div class="admin__refresh-buttons">
         <button
+          ref="refreshButton"
           type="submit"
           class="button button-primary admin__refresh-button"
           data-test="btn-force-refresh"
-          :disabled="isRefreshing"
+          :aria-disabled="isRefreshing"
           :aria-busy="isRefreshing"
           @click="refreshButtonClicked"
         >
@@ -58,6 +59,7 @@
         </button>
         <button
           v-if="isScheduledRefreshEnabled"
+          ref="scheduleButton"
           type="submit"
           class="button admin__refresh-button"
           data-test="btn-schedule-refresh"
@@ -74,6 +76,7 @@
     <AdminScheduledRefreshList
       :scheduled-refreshes="scheduledRefreshes"
       @delete-scheduled-refresh="$emit('delete-scheduled-refresh', $event)"
+      @focused-refresh-removed="focusScheduleButton"
       @scheduled-refreshes-sync-requested="$emit('scheduled-refreshes-sync-requested')"
     />
   </div>
@@ -152,7 +155,12 @@ export default {
     emitEventButtonClicked() {
       this.$emit('refresh-requested');
     },
+    // The last scheduled refresh took the list and the focused button with it.
+    focusScheduleButton() {
+      (this.$refs.scheduleButton ?? this.$refs.refreshButton).focus();
+    },
     refreshButtonClicked() {
+      // The button is only marked disabled, since really disabling it would drop keyboard focus.
       if (this.isRefreshing) return;
       this.emitEventButtonClicked();
     },
@@ -264,6 +272,13 @@ export default {
   background: #2271b1;
   color: #fff;
   box-shadow: 0 1px 0 rgb(0, 0, 0, 10%);
+}
+
+.admin__refresh-buttons .button-primary[aria-disabled="true"] {
+  // WordPress 7 turns the text gray, which is hard to read on blue.
+  color: #fff !important;
+  cursor: default;
+  opacity: 0.7;
 }
 
 .refresh-hero__status {

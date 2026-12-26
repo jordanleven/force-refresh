@@ -22,6 +22,16 @@ test.describe('Admin', () => {
       expect(afterVersion).not.toBe(beforeVersion);
     });
 
+    test('The button keeps white text while the request is sent', async ({ page }) => {
+      await goToPluginPage(page);
+      // Never answered, so the button stays busy and nothing is refreshed.
+      await page.route('**/wp-json/force-refresh/v1/site-version', () => {});
+      const button = page.locator('[data-test="btn-force-refresh"]');
+      await button.click();
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
+    });
+
     test.describe('Success confirmation', () => {
       test.describe.configure({ mode: 'serial' });
       let page: Page;

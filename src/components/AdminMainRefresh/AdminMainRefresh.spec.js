@@ -1,16 +1,51 @@
-import { enableAutoUnmount, shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, mount, shallowMount } from '@vue/test-utils';
 import { buildVueTestGlobals } from '../../../test/helpers/vue.js';
 import AdminMainRefresh from './AdminMainRefresh.vue';
 
 enableAutoUnmount(afterEach);
 
-it('disables refresh while a request is in flight', async () => {
+it('marks refresh as disabled while a request is in flight', async () => {
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(),
     props: { isRefreshing: true, scheduledRefreshes: [], siteName: 'Test Site' },
   });
   const button = wrapper.find('[data-test="btn-force-refresh"]');
-  expect(button.attributes('disabled')).toBeDefined();
+  expect(button.attributes('aria-disabled')).toBe('true');
+});
+
+it('keeps focus on the refresh button during and after a request', async () => {
+  const wrapper = shallowMount(AdminMainRefresh, {
+    attachTo: document.body,
+    global: buildVueTestGlobals(),
+    props: { scheduledRefreshes: [], siteName: 'Test Site' },
+  });
+  const { element } = wrapper.find('[data-test="btn-force-refresh"]');
+  element.focus();
+  await wrapper.setProps({ isRefreshing: true });
+  // jsdom keeps focus on a disabled button but browsers drop it, so check both.
+  expect(element.disabled).toBe(false);
+  expect(document.activeElement).toBe(element);
+  await wrapper.setProps({ isRefreshing: false });
+  expect(document.activeElement).toBe(element);
+});
+
+it.each([
+  ['the schedule button', true, 'btn-schedule-refresh'],
+  ['the refresh button when scheduling is off', false, 'btn-force-refresh'],
+])('moves focus to %s after the last scheduled refresh is deleted', async (_, isScheduledRefreshEnabled, target) => {
+  const wrapper = mount(AdminMainRefresh, {
+    attachTo: document.body,
+    global: buildVueTestGlobals({ stubs: { Icon: true } }),
+    props: {
+      isScheduledRefreshEnabled,
+      scheduledRefreshes: [{ id: 'only', timestamp: Math.floor(Date.now() / 1000) + 86400 }],
+      siteName: 'Test Site',
+    },
+  });
+  wrapper.find('[data-test="btn-delete-scheduled-refresh-only"]').element.focus();
+  await wrapper.setProps({ scheduledRefreshes: [] });
+  await wrapper.vm.$nextTick();
+  expect(document.activeElement.dataset.test).toBe(target);
 });
 
 it('marks the refresh button busy during a request', async () => {
