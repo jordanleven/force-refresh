@@ -58,6 +58,7 @@
           v-if="!troubleshootingActive"
           class="admin-section__main"
           :detected-cdn="detectedCdn"
+          :has-whats-new="latestWhatsNewFeatures.length > 0"
           :is-scheduled-refresh-enabled="isScheduledRefreshEnabled"
           :refresh-options="refreshOptions"
           :scheduled-refreshes="scheduledRefreshes"
@@ -74,8 +75,8 @@
           @options-were-updated="updateOptions"
           @notify-user-of-error="notifyUserOfError"
           @release-notes-page-clicked="activateReleaseHistoryPage"
-          @whats-new-page-clicked="activateReleaseNotesPage"
           @troubleshooting-page-clicked="activateTroubleshootingPage"
+          @whats-new-page-clicked="activateWhatsNewPage"
         />
       </transition>
       <AdminReleaseNotes
@@ -83,7 +84,9 @@
         :is-open="releaseNotesPageActive"
         :release-notes="releaseNotes"
         :history-only="releaseHistoryActive"
+        :whats-new-features="whatsNewReopened ? latestWhatsNewFeatures : whatsNewFeatures"
         @modal-was-closed="exitAdminWindow"
+        @view-release-history="activateReleaseHistoryPage"
       />
       <AdminScheduleRefresh
         v-if="isScheduledRefreshEnabled && !troubleshootingActive"
@@ -104,7 +107,12 @@ import AdminHeaderBadge from '@/components/AdminHeaderBadge/AdminHeaderBadge.vue
 import AdminMain from '@/components/AdminMain/AdminMain.vue';
 import AdminNotification from '@/components/AdminNotification/AdminNotification.vue';
 import AdminReleaseNotes from '@/components/AdminReleaseNotes/AdminReleaseNotes.vue';
-import { shouldAnnounceWhatsNew } from '@/components/AdminReleaseNotes/AdminReleaseNotesConfig.js';
+import {
+  getLatestWhatsNewFeatures,
+  getNewestReleaseVersion,
+  getWhatsNewFeatures,
+  shouldAnnounceWhatsNew,
+} from '@/components/AdminReleaseNotes/AdminReleaseNotesConfig.js';
 import AdminScheduleRefresh from '@/components/AdminScheduleRefresh/AdminScheduleRefresh.vue';
 import AdminTroubleshooting from '@/components/AdminTroubleshooting/AdminTroubleshooting.vue';
 import { versionSatisfies, getSanitizedVersion, isDevelopmentVersion } from '@/js/admin/compare-versions.js';
@@ -128,7 +136,6 @@ export default {
   },
   data() {
     return {
-      announcingVersion: false,
       isRefreshing: false,
       lastRefreshAt: null,
       mainActiveTab: ['#settings', '#troubleshooting'].includes(window.location.hash) ? 'settings' : 'refresh',
@@ -141,6 +148,7 @@ export default {
       scheduleRefreshSubmitting: false,
       scheduleRefreshVisit: 0,
       troubleshootingPageIsActive: isTroubleshootingViewActiveOnLoad(),
+      whatsNewReopened: false,
     };
   },
   computed: {
@@ -165,8 +173,19 @@ export default {
       const { version } = this.troubleshootingInformation.versions.forceRefresh;
       return isDevelopmentVersion(version);
     },
+    latestWhatsNewFeatures() {
+      // Development builds add the upcoming release to the release notes, so they preview it instead.
+      const version = process.env.NODE_ENV === 'development'
+        ? getNewestReleaseVersion(this.releaseNotes)
+        : this.troubleshootingInformation.versions.forceRefresh.version;
+      return getLatestWhatsNewFeatures(this.releaseNotes, version);
+    },
     troubleshootingActive() {
       return this.troubleshootingPageIsActive;
+    },
+    whatsNewFeatures() {
+      const { version } = this.troubleshootingInformation.versions.forceRefresh;
+      return getWhatsNewFeatures(this.releaseNotes, version, this.whatsNewLastSeenVersion);
     },
     ...mapGetters([
       'detectedCdn',
@@ -178,30 +197,17 @@ export default {
       'scheduledRefreshes',
       'siteName',
       'troubleshootingInformation',
+      'whatsNewLastSeenVersion',
       'wordPressNonce',
     ]),
   },
   mounted() {
     this.checkForOptionsUpdated();
-    if (!this.troubleshootingActive) {
-      try {
-        const { version } = this.troubleshootingInformation.versions.forceRefresh;
-        if (shouldAnnounceWhatsNew(version, window.localStorage.getItem('force-refresh-whats-new-version'))) {
-          this.announcingVersion = true;
-          this.releaseNotesPageActive = true;
-        }
-      } catch {
-        // Keep the normal controls usable when browser storage is unavailable.
-      }
-    }
+    this.maybeAnnounceWhatsNew();
   },
   methods: {
     activateReleaseHistoryPage() {
       this.releaseHistoryActive = true;
-      this.releaseNotesPageActive = true;
-    },
-    activateReleaseNotesPage() {
-      this.releaseHistoryActive = false;
       this.releaseNotesPageActive = true;
     },
     activateTroubleshootingPage() {
@@ -209,6 +215,12 @@ export default {
       this.pageTransitionName = 'page-enter';
       this.troubleshootingPageIsActive = true;
       this.updateViewHash('troubleshooting');
+    },
+    // Reopening leaves the seen state alone, so it never changes when the announcement appears.
+    activateWhatsNewPage() {
+      this.whatsNewReopened = true;
+      this.releaseHistoryActive = false;
+      this.releaseNotesPageActive = true;
     },
     checkForOptionsUpdated() {
       if (window.location.href.indexOf('optionsUpdated') > -1) {
@@ -225,14 +237,6 @@ export default {
       }
     },
     exitAdminWindow() {
-      if (this.announcingVersion) {
-        try {
-          window.localStorage.setItem('force-refresh-whats-new-version', this.troubleshootingInformation.versions.forceRefresh.version);
-        } catch {
-          // Dismissal must still work when browser storage is unavailable.
-        }
-        this.announcingVersion = false;
-      }
       // Leave releaseHistoryActive alone so the content doesn't swap during the close animation.
       this.releaseNotesPageActive = false;
       this.scheduleRefreshPageActive = false;
@@ -246,6 +250,19 @@ export default {
     mainTabWasChanged(tab) {
       this.mainActiveTab = tab;
       this.updateViewHash(tab === 'settings' ? 'settings' : null);
+    },
+    maybeAnnounceWhatsNew() {
+      if (this.troubleshootingActive) return;
+      const { version } = this.troubleshootingInformation.versions.forceRefresh;
+      if (!shouldAnnounceWhatsNew(version, this.whatsNewLastSeenVersion)) return;
+      // Without release notes there's nothing to show, so leave it unseen and try again next visit.
+      if (!this.releaseNotes) return;
+      if (this.whatsNewFeatures.length) {
+        this.releaseHistoryActive = false;
+        this.releaseNotesPageActive = true;
+      }
+      // Opening counts as seeing it, so it only appears once; a release without new features is marked quietly.
+      this.requestMarkWhatsNewSeen();
     },
     notificationMessageClear() {
       this.notificationMessage = null;
@@ -351,6 +368,7 @@ export default {
     },
     ...mapActions([
       'requestDeleteScheduledRefresh',
+      'requestMarkWhatsNewSeen',
       'requestRefreshSite',
       'requestScheduledRefresh',
       'requestScheduledRefreshes',

@@ -24,6 +24,12 @@ To log into the WordPress admin, visit the admin page of the and log in with the
 
 **Password**: `dross_dread_motto1polopony9treacle*SERAGLIO.unctuous8sighted`
 
+## Previewing What's New
+
+Run `npm run dev` (watch mode) or `npm run build:dev`, then open the Force Refresh admin page and choose **Settings → What's New**. Development builds add the unreleased changie fragments to `README.txt` as the next version, and the What's New link shows that version, icons included, exactly as the next release will.
+
+Previewing leaves your saved last-seen version untouched, and it doesn't change `CHANGELOG.md` or the fragments. Restart `npm run dev` or re-run `npm run build:dev` after adding or editing a fragment, since watch mode only rebuilds the scripts. Production builds show the installed version's features instead; run `npm run changelog:build` to drop the unreleased version from `README.txt`.
+
 ## Adding Release Notes
 
 This project uses [changie] to manage release notes.
@@ -35,6 +41,8 @@ npm run changelog:new
 ```
 
 changie will prompt for a kind and a human-readable description. Commit the resulting `.changes/unreleased/*.yaml` file with your code.
+
+Feature notes appear in the admin's What's New dialog, which uses the first sentence as the title and the rest as the description. changie also asks for an icon to show beside the feature; choose `none` to use the default star.
 
 | Kind | Semver impact |
 | --- | --- |
@@ -103,7 +111,7 @@ From an up-to-date `master` with no local changes:
 npm run release
 ```
 
-The script blocks if there are no unreleased fragments, then asks you to choose the next version. The release commit doesn't get a beta, so the script pushes it to a temporary branch, sets its **Beta Release** status, and then pushes `master` and the version tag together. If a step is refused, nothing is released, and your local `master` and the temporary branch are cleaned up. If the connection drops during the final push, the script tells you how to check whether the release went out. CI handles the rest.
+The script blocks if there are no unreleased fragments, then asks you to choose the next version. A major or minor version needs at least one Feature fragment, since What's New announces it. The release commit doesn't get a beta, so the script pushes it to a temporary branch, sets its **Beta Release** status, and then pushes `master` and the version tag together. If a step is refused, nothing is released, and your local `master` and the temporary branch are cleaned up. If the connection drops during the final push, the script tells you how to check whether the release went out. CI handles the rest.
 
 [Docker]: https://www.docker.com
 [changie]: https://changie.dev/

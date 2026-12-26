@@ -92,19 +92,19 @@
       <div class="force-refresh-admin__options-utility">
         <button
           class="button button-secondary"
-          data-test="btn-whats-new"
-          @click="pageClickedWhatsNew"
-        >
-          <Icon name="star" :size="12" /> {{ $t("REDESIGN.WHATS_NEW") }}
-        </button>
-      </div>
-      <div class="force-refresh-admin__options-utility">
-        <button
-          class="button button-secondary"
           data-test="btn-release-notes"
           @click="pageClickedReleaseNotes"
         >
           {{ $t("ADMIN_SETTINGS.OPTIONS_UTILITY_VIEW_RELEASE_NOTES") }}
+        </button>
+      </div>
+      <div v-if="hasWhatsNew" class="force-refresh-admin__options-utility">
+        <button
+          class="button button-secondary"
+          data-test="btn-whats-new"
+          @click="pageClickedWhatsNew"
+        >
+          {{ $t("ADMIN_SETTINGS.OPTIONS_UTILITY_VIEW_WHATS_NEW") }}
         </button>
       </div>
       <div class="force-refresh-admin__options-utility">
@@ -155,6 +155,7 @@ export default {
   },
   props: {
     detectedCdn: VueTypes.string.def(null),
+    hasWhatsNew: VueTypes.bool.def(false),
     refreshOptions: VueTypes.shape({
       customRefreshIntervalMaximumInMinutes: VueTypes.isRequired,
       customRefreshIntervalMinimumInMinutes: VueTypes.isRequired,

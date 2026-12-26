@@ -192,6 +192,24 @@ describe('release.sh', () => {
     );
   });
 
+  it.each(['major', 'minor'])('releases a minor version with a Feature (%s) fragment', (size) => {
+    fs.writeFileSync(path.join(workDir, '.changes/unreleased/feature.yaml'), `kind: Feature (${size})\n`);
+    git(workDir, 'add', '.');
+    git(workDir, 'commit', '-q', '-m', 'feat: Add a feature');
+    // Master takes this commit as if its pull request had a beta.
+    fs.writeFileSync(statusFile, `${git(workDir, 'rev-parse', 'HEAD')}\n`);
+    git(workDir, 'push', '-q', 'origin', 'master');
+    writeStub('node', `
+      case "$1" in
+        */selectVersion.js) echo "$5" ;;
+        */dedupeUnreleasedDependencyFragments.js) ;;
+        *) exec "$REAL_NODE" "$@" ;;
+      esac`);
+    const result = release();
+    expect(result.output).toMatch(/successfully updated and pushed/);
+    expect(remoteRefs()).toEqual(['refs/heads/master', 'refs/tags/v3.3.0']);
+  });
+
   it('undoes everything, including the tag, when master is refused', () => {
     const startSha = remoteMaster();
     // The status call works, but the ruleset never sees it.
@@ -353,6 +371,17 @@ describe('release.sh', () => {
       expect(result.output).toMatch(/does not match master on GitHub/);
       expect(git(workDir, 'log', '-1', '--format=%s')).toBe('fix: No beta');
       expect(remoteRefs()).toEqual(['refs/heads/master']);
+    });
+
+    // The version menu offers patch, major and minor, in that order.
+    it.each([
+      ['major', '4.0.0', '$4'],
+      ['minor', '3.3.0', '$5'],
+    ])('a %s version without a Feature fragment', (_, version, choice) => {
+      writeStub('node', `echo "${choice}"`);
+      expectRefusal(new RegExp(`Version ${version.replaceAll('.', '\\.')} is a major or minor release and needs at least one Feature fragment`));
+      expect(git(workDir, 'tag')).toBe('');
+      expect(loggedCalls().filter((call) => call.includes('/statuses/'))).toEqual([]);
     });
 
     it('when gh cannot write to the repository', () => {
