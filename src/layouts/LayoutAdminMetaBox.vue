@@ -5,6 +5,7 @@
         <AdminNotification
           v-if="notificationVisible"
           :message="notificationMessage"
+          :type="refreshStatus ? 'success' : 'error'"
           @notification-closed="hideNotification"
         />
       </transition>

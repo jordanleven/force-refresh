@@ -144,8 +144,12 @@ export default {
   },
   watch: {
     isRefreshing(refreshing) {
+      if (!refreshing) return;
       // Requests often finish in a few milliseconds; keep spinning until the current turn completes.
-      if (refreshing) this.isLogoSpinning = true;
+      this.isLogoSpinning = true;
+      // The last success says nothing about this request, which may fail.
+      window.clearTimeout(this.successTimeoutId);
+      this.justRefreshed = false;
     },
     lastSiteRefresh() {
       this.now = Date.now();

@@ -159,6 +159,38 @@ it('clears the success message after its timeout', async () => {
   }
 });
 
+describe('when another refresh starts while the success message is still showing', () => {
+  let wrapper;
+  const isSuccessShown = () => wrapper.find('.refresh-hero__success').exists();
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    wrapper = shallowMount(AdminMainRefresh, {
+      global: buildVueTestGlobals(),
+      props: { refreshInterval: 30, scheduledRefreshes: [], siteName: 'Test Site' },
+    });
+    await wrapper.setProps({ requestedRefreshCount: 1 });
+    jest.advanceTimersByTime(2000);
+    await wrapper.setProps({ isRefreshing: true });
+  });
+  afterEach(() => {
+    wrapper.unmount();
+    jest.useRealTimers();
+  });
+
+  it('leaves no success message when that refresh fails', async () => {
+    await wrapper.setProps({ isRefreshing: false });
+    expect(isSuccessShown()).toBe(false);
+    expect(wrapper.find('[data-test="refresh-hero-description"]').text()).toBe('REDESIGN.REFRESH_DESCRIPTION');
+  });
+
+  it('shows the message for its full time when that refresh succeeds', async () => {
+    await wrapper.setProps({ isRefreshing: false, requestedRefreshCount: 2 });
+    jest.advanceTimersByTime(3000);
+    await wrapper.vm.$nextTick();
+    expect(isSuccessShown()).toBe(true);
+  });
+});
+
 it('shows no idle refresh status before the first request', () => {
   const wrapper = shallowMount(AdminMainRefresh, {
     global: buildVueTestGlobals(), props: { scheduledRefreshes: [], siteName: 'Test Site' },
