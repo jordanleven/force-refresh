@@ -74,16 +74,11 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
      * @return void
      */
     public function setUp(): void {
-        $file = self::get_expected_file_path();
-        $dir  = self::get_expected_dir_path();
-
-        if ( file_exists( $file ) ) {
-            unlink( $file );
+        if ( is_dir( self::get_expected_dir_path() ) ) {
+            chmod( self::get_expected_dir_path(), 0755 );
         }
 
-        if ( is_dir( $dir ) ) {
-            rmdir( $dir );
-        }
+        self::remove_directory( self::get_expected_dir_path() );
     }
 
     /**
@@ -114,38 +109,6 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
         $result = Version_File_Service::read();
 
         $this->assertSame( array(), $result );
-    }
-
-    /**
-     * WordPress leaves a filesystem behind when it can't connect to it, such as FTP without a
-     * password. Using it is a fatal error, so the file counts as unavailable.
-     */
-    public function testAFilesystemThatCouldNotConnectIsNotUsed(): void {
-        global $wp_filesystem;
-        $wp_filesystem_before = $wp_filesystem;
-        $wp_filesystem        = new class() extends \WP_Filesystem_Base {
-            public $errors;
-
-            public function __construct() {
-                $this->errors = new \WP_Error( 'empty_password', 'FTP password is required' );
-            }
-
-            public function exists( $path ) {
-                throw new \TypeError( 'The filesystem is not connected.' );
-            }
-
-            public function is_dir( $path ) {
-                return $this->exists( $path );
-            }
-        };
-
-        try {
-            Version_File_Service::write( array( 'site' => 'abc12345' ) );
-            Version_File_Service::delete();
-            $this->assertSame( array(), Version_File_Service::read() );
-        } finally {
-            $wp_filesystem = $wp_filesystem_before;
-        }
     }
 
     /**
@@ -210,6 +173,133 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
         $this->assertFileExists( self::get_expected_file_path() );
     }
 
+    /**
+     * A file that can't be written itself, such as one from another user, is replaced.
+     */
+    public function testWriteReplacesAFileThatIsNotWritable(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        chmod( self::get_expected_file_path(), 0444 );
+        $old_file = fileinode( self::get_expected_file_path() );
+
+        $this->assertTrue( Version_File_Service::write( array( 'site' => 'new' ) ) );
+
+        clearstatcache();
+        $this->assertSame( array( 'site' => 'new' ), Version_File_Service::read() );
+        $this->assertNotSame( $old_file, fileinode( self::get_expected_file_path() ) );
+        $this->assert_only_the_version_file_is_left();
+    }
+
+    /**
+     * The file gets the permissions WordPress gives media uploads, so the web server can read it.
+     */
+    public function testWriteUsesThePermissionsOfUploads(): void {
+        mkdir( self::get_expected_dir_path() );
+        chmod( self::get_expected_dir_path(), 0775 );
+
+        Version_File_Service::write( array( 'site' => 'abc12345' ) );
+
+        clearstatcache();
+        $this->assertSame( 0664, fileperms( self::get_expected_file_path() ) & 0777 );
+    }
+
+    /**
+     * WordPress choosing FTP doesn't matter, since uploads are written directly.
+     */
+    public function testWriteDoesNotUseTheGlobalFilesystem(): void {
+        $GLOBALS['wp_filesystem'] = new class() extends \WP_Filesystem_Base {};
+
+        try {
+            Version_File_Service::write( array( 'site' => 'abc12345' ) );
+            $this->assertSame( array( 'site' => 'abc12345' ), Version_File_Service::read() );
+            Version_File_Service::delete();
+            $this->assertFileDoesNotExist( self::get_expected_file_path() );
+        } finally {
+            unset( $GLOBALS['wp_filesystem'] );
+        }
+    }
+
+    /**
+     * When the file can't be replaced, it's written in place.
+     */
+    public function testWriteFallsBackWhenTheFileCannotBeReplaced(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        $rename = new Mocks\Mock_Function( __NAMESPACE__, 'rename', fn () => false );
+
+        try {
+            Version_File_Service::write( array( 'site' => 'new' ) );
+        } finally {
+            $rename->disable();
+        }
+
+        $this->assertSame( array( 'site' => 'new' ), Version_File_Service::read() );
+        $this->assert_only_the_version_file_is_left();
+    }
+
+    /**
+     * A file that is writable in a directory that isn't is written in place too.
+     */
+    public function testWriteFallsBackWhenOnlyTheFileIsWritable(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        chmod( self::get_expected_dir_path(), 0555 );
+
+        Version_File_Service::write( array( 'site' => 'new' ) );
+
+        $this->assertSame( array( 'site' => 'new' ), Version_File_Service::read() );
+    }
+
+    /**
+     * A full disk doesn't damage the file that browsers read.
+     */
+    public function testWriteKeepsTheOldFileWhenTheDiskIsFull(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        $GLOBALS['wp_stub_disk_full'] = true;
+
+        try {
+            Version_File_Service::write( array( 'site' => 'new' ) );
+        } finally {
+            unset( $GLOBALS['wp_stub_disk_full'] );
+        }
+
+        $this->assertSame( array( 'site' => 'old' ), Version_File_Service::read() );
+        $this->assert_only_the_version_file_is_left();
+    }
+
+    /**
+     * When nothing is writable, the old file stays as it is and PHP doesn't print a warning.
+     */
+    public function testWriteKeepsTheOldFileWhenNothingIsWritable(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        chmod( self::get_expected_file_path(), 0444 );
+        chmod( self::get_expected_dir_path(), 0555 );
+
+        $this->assertFalse( Version_File_Service::write( array( 'site' => 'new' ) ) );
+
+        $this->assertSame( array( 'site' => 'old' ), Version_File_Service::read() );
+        $this->assert_only_the_version_file_is_left();
+    }
+
+    /**
+     * Deletes temporary files that an earlier write left behind, but not one another request may be writing now.
+     */
+    public function testWriteDeletesStaleTemporaryFiles(): void {
+        mkdir( self::get_expected_dir_path(), 0755, true );
+        $stale  = self::get_expected_file_path() . '.' . str_repeat( 'a', 32 ) . '.tmp';
+        $recent = self::get_expected_file_path() . '.' . str_repeat( 'b', 32 ) . '.tmp';
+        $other  = self::get_expected_file_path() . '.backup.tmp';
+
+        foreach ( array( $stale, $recent, $other ) as $file ) {
+            file_put_contents( $file, '{}' );
+            touch( $file, time() - 2 * MINUTE_IN_SECONDS );
+        }
+        touch( $recent, time() - 10 );
+
+        $this->assertTrue( Version_File_Service::write( array( 'site' => 'abc12345' ) ) );
+
+        $this->assertFileDoesNotExist( $stale );
+        $this->assertFileExists( $recent );
+        $this->assertFileExists( $other );
+    }
+
     // -------------------------------------------------------------------------
     // delete()
     // -------------------------------------------------------------------------
@@ -254,6 +344,15 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Assert that no temporary files were left behind.
+     *
+     * @return void
+     */
+    private function assert_only_the_version_file_is_left(): void {
+        $this->assertSame( array( '.', '..', 'version.json' ), scandir( self::get_expected_dir_path() ) );
+    }
 
     /**
      * Return the expected absolute path for the version directory.

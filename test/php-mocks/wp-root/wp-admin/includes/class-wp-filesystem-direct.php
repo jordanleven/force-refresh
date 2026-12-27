@@ -24,12 +24,27 @@ if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
 
         /** @return string|false */
         public function get_contents( $file ) {
-            return file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+            return @file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
         }
 
         /** @return bool */
-        public function put_contents( $file, $contents, $mode = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
-            return (bool) file_put_contents( $file, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+        public function put_contents( $file, $contents, $mode = false ) {
+            // Tests can fill up the disk, which leaves an empty file behind.
+            if ( ! empty( $GLOBALS['wp_stub_disk_full'] ) ) {
+                @file_put_contents( $file, '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+                return false;
+            }
+
+            if ( false === @file_put_contents( $file, $contents ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+                return false;
+            }
+
+            // Like WordPress, only change permissions that are different.
+            clearstatcache( true, $file );
+            if ( ( fileperms( $file ) & 0777 ) !== $mode ) {
+                chmod( $file, $mode ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+            }
+            return true;
         }
 
         /** @return bool */
@@ -44,7 +59,7 @@ if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
 
         /** @return bool */
         public function delete( $file, $recursive = false, $type = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
-            return unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+            return @unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
         }
     }
 }

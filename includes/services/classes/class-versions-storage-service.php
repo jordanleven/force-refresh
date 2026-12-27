@@ -20,6 +20,11 @@ class Versions_Storage_Service {
     const OPTION_PAGE_VERSIONS = 'force_refresh_page_versions';
 
     /**
+     * How often to try writing the version file.
+     */
+    const VERSION_FILE_WRITE_ATTEMPTS = 3;
+
+    /**
      * The legacy post meta key used before page versions were stored as a single option.
      * Retained for use in the migration.
      */
@@ -36,7 +41,7 @@ class Versions_Storage_Service {
         $is_saved = self::save_option( self::OPTION_SITE_VERSION, $new_version );
 
         if ( $is_saved ) {
-            self::maybe_sync_version_file( array( 'site' => $new_version ) );
+            self::maybe_sync_version_file();
         }
 
         return $is_saved;
@@ -61,12 +66,15 @@ class Versions_Storage_Service {
      * @return bool True when the version was saved.
      */
     public static function set_page_version( int $page_id, string $page_version ): bool {
+        // All pages are saved together, so an outdated list would undo another page's refresh.
+        self::clear_cached_options( array( self::OPTION_PAGE_VERSIONS ) );
+
         $versions                      = self::get_all_page_versions();
         $versions[ (string) $page_id ] = $page_version;
         $is_saved                      = self::save_option( self::OPTION_PAGE_VERSIONS, $versions );
 
         if ( $is_saved ) {
-            self::maybe_sync_version_file( array( 'pages' => array( (string) $page_id => $page_version ) ) );
+            self::maybe_sync_version_file();
         }
 
         return $is_saved;
@@ -86,22 +94,56 @@ class Versions_Storage_Service {
     }
 
     /**
-     * Write a fresh snapshot of all current versions to the version file.
+     * Write all saved versions to the version file, and check that they're in it.
      *
-     * Called when static file polling is first enabled so the file exists
-     * immediately without waiting for the next refresh.
+     * The file always gets every version, so a refresh that couldn't be written earlier is included
+     * the next time. Another refresh can be saved while this one is written, so an outdated file is
+     * written again.
      *
-     * @return void
+     * @return bool True when the file has the versions that are saved now.
      */
-    public static function sync_version_file(): void {
-        $data = array( 'site' => self::get_site_version() );
+    public static function sync_version_file(): bool {
+        for ( $attempt = 0; $attempt < self::VERSION_FILE_WRITE_ATTEMPTS; $attempt++ ) {
+            Version_File_Service::write( self::get_saved_versions() );
 
+            if ( Version_File_Service::read() === self::get_saved_versions() ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Return the versions that are saved in the database, in the format of the version file.
+     *
+     * @return array
+     */
+    private static function get_saved_versions(): array {
+        // A long-running process, such as an import, may have cached these before another refresh.
+        self::clear_cached_options( array( self::OPTION_SITE_VERSION, self::OPTION_PAGE_VERSIONS ) );
+
+        $data          = array( 'site' => self::get_site_version() );
         $page_versions = self::get_all_page_versions();
+
         if ( ! empty( $page_versions ) ) {
             $data['pages'] = $page_versions;
         }
 
-        self::write_version_file( $data );
+        return $data;
+    }
+
+    /**
+     * Make WordPress read options from the database the next time they're used.
+     *
+     * @param string[] $options The option names.
+     *
+     * @return void
+     */
+    private static function clear_cached_options( array $options ): void {
+        foreach ( array_merge( $options, array( 'alloptions', 'notoptions' ) ) as $key ) {
+            wp_cache_delete( $key, 'options' );
+        }
     }
 
     /**
@@ -121,9 +163,7 @@ class Versions_Storage_Service {
             return true;
         }
 
-        foreach ( array( $option, 'alloptions', 'notoptions' ) as $key ) {
-            wp_cache_delete( $key, 'options' );
-        }
+        self::clear_cached_options( array( $option ) );
 
         return get_option( $option ) === $value;
     }
@@ -139,39 +179,14 @@ class Versions_Storage_Service {
     }
 
     /**
-     * Merge updates into the version file when static file polling is enabled.
-     *
-     * Merges page entries at the top level so existing page versions are preserved.
-     *
-     * @param array $updates The fields to merge into the version file.
+     * Update the version file when static file polling is enabled.
      *
      * @return void
      */
-    private static function maybe_sync_version_file( array $updates ): void {
-        if ( ! Options_Storage_Service::get_use_static_file_polling() ) {
-            return;
+    private static function maybe_sync_version_file(): void {
+        if ( Options_Storage_Service::get_use_static_file_polling() ) {
+            self::sync_version_file();
         }
-
-        $current = Version_File_Service::read();
-        $merged  = array_merge( $current, $updates );
-
-        // array_replace preserves integer keys (post IDs) unlike array_merge.
-        $merged_pages = array_replace( $current['pages'] ?? array(), $updates['pages'] ?? array() );
-
-        if ( ! empty( $merged_pages ) ) {
-            $merged['pages'] = $merged_pages;
-        }
-
-        self::write_version_file( $merged );
-    }
-
-    /**
-     * Write data to the version file.
-     *
-     * @param array $data The data to write.
-     */
-    private static function write_version_file( array $data ): void {
-        Version_File_Service::write( $data );
     }
 
     /**

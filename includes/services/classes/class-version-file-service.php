@@ -9,6 +9,10 @@ namespace JordanLeven\Plugins\ForceRefresh\Services;
 
 /**
  * Class for static version file I/O.
+ *
+ * The file is in the uploads folder, so it's accessed directly, as WordPress does for media uploads.
+ * WP_Filesystem can choose FTP even when that folder is writable, because it checks who owns
+ * WordPress itself.
  */
 class Version_File_Service {
 
@@ -16,42 +20,78 @@ class Version_File_Service {
     const DIR_NAME  = 'force-refresh';
 
     /**
+     * How old a temporary file must be, in seconds, before it's treated as left behind by a write that stopped.
+     */
+    const STALE_TEMPORARY_FILE_AGE = MINUTE_IN_SECONDS;
+
+    /**
      * Read the current version data from disk.
      *
-     * Returns an empty array when the file does not exist, so callers
-     * never need to null-check the result.
+     * Returns an empty array when the file does not exist, or can't be read,
+     * so callers never need to null-check the result.
      *
-     * @return array The decoded version data, or [] when the file is absent.
+     * @return array The decoded version data, or [] when there is none.
      */
     public static function read(): array {
         $filesystem = self::get_filesystem();
 
-        if ( null === $filesystem || ! $filesystem->exists( self::get_file_path() ) ) {
+        if ( ! $filesystem->exists( self::get_file_path() ) ) {
             return array();
         }
 
-        return self::decode_file( self::get_file_path() );
+        $decoded = json_decode( (string) $filesystem->get_contents( self::get_file_path() ), true );
+
+        return is_array( $decoded ) ? $decoded : array();
     }
 
     /**
      * Write version data to disk, creating the directory if needed.
      *
-     * Uses LOCK_EX to serialize concurrent writes.
+     * The data goes to a temporary file that then replaces the version file, so browsers never find
+     * it missing or half written. This also replaces a file that belongs to another user, since only
+     * the directory has to be writable.
      *
      * @param array $data The version data to persist.
      *
-     * @return void
+     * @return bool True when the file was written.
      */
-    public static function write( array $data ): void {
+    public static function write( array $data ): bool {
         $filesystem = self::get_filesystem();
+        $dir        = self::get_upload_dir();
 
-        if ( null === $filesystem ) {
-            return;
+        if ( ! $filesystem->is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+            return false;
         }
 
-        $dir = self::get_upload_dir();
-        self::ensure_directory_exists( $dir );
-        $filesystem->put_contents( self::get_file_path(), wp_json_encode( $data ), FS_CHMOD_FILE );
+        self::delete_stale_temporary_files( $dir );
+
+        $path     = self::get_file_path();
+        $contents = wp_json_encode( $data );
+        // The permissions WordPress gives media uploads.
+        $mode           = fileperms( $dir ) & 0666;
+        $temporary_path = sprintf( '%s.%s.tmp', $path, bin2hex( random_bytes( 16 ) ) );
+
+        $is_written = $filesystem->put_contents( $temporary_path, $contents, $mode );
+
+        if ( $is_written && self::replace_file( $temporary_path, $path ) ) {
+            return true;
+        }
+
+        if ( $filesystem->exists( $temporary_path ) ) {
+            $filesystem->delete( $temporary_path );
+
+            // The disk is probably full. Writing in place would empty the file that browsers read.
+            if ( ! $is_written ) {
+                return false;
+            }
+        }
+
+        // The file itself can be writable when its directory isn't. Keep its permissions, which only its owner can change.
+        return $filesystem->put_contents(
+            $path,
+            $contents,
+            $filesystem->exists( $path ) ? fileperms( $path ) & 0777 : $mode
+        );
     }
 
     /**
@@ -65,7 +105,7 @@ class Version_File_Service {
         $filesystem = self::get_filesystem();
         $path       = self::get_file_path();
 
-        if ( null === $filesystem || ! $filesystem->exists( $path ) ) {
+        if ( ! $filesystem->exists( $path ) ) {
             return;
         }
 
@@ -100,63 +140,53 @@ class Version_File_Service {
     }
 
     /**
-     * Create the given directory if it does not already exist.
+     * Delete temporary files that writes left behind, for example when PHP stopped before replacing the version file.
      *
-     * @param string $path The directory path to create.
+     * Recent ones are kept, since another request may be writing them now.
+     *
+     * @param string $dir The directory of the version file.
      *
      * @return void
      */
-    private static function ensure_directory_exists( string $path ): void {
+    private static function delete_stale_temporary_files( string $dir ): void {
         $filesystem = self::get_filesystem();
+        $pattern    = '/^' . preg_quote( self::FILE_NAME, '/' ) . '\.[0-9a-f]{32}\.tmp$/';
 
-        if ( null === $filesystem || $filesystem->is_dir( $path ) ) {
-            return;
+        $files = glob( $dir . '/' . self::FILE_NAME . '.*.tmp' );
+
+        foreach ( is_array( $files ) ? $files : array() as $file ) {
+            $modified = @filemtime( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Another request may have just moved it.
+
+            if ( preg_match( $pattern, basename( $file ) )
+                && false !== $modified
+                && time() - $modified > self::STALE_TEMPORARY_FILE_AGE ) {
+                $filesystem->delete( $file );
+            }
         }
-
-        wp_mkdir_p( $path );
     }
 
     /**
-     * Read and JSON-decode a file at the given path.
+     * Move a file over another one in a single step.
      *
-     * Returns an empty array when the file content is not valid JSON.
+     * @param string $source      The file to move.
+     * @param string $destination The file to replace.
      *
-     * @param string $path The absolute file path.
-     *
-     * @return array The decoded content, or [] on parse failure.
+     * @return bool True when the file was replaced.
      */
-    private static function decode_file( string $path ): array {
-        $filesystem = self::get_filesystem();
-
-        if ( null === $filesystem ) {
-            return array();
-        }
-
-        $contents = $filesystem->get_contents( $path );
-        $decoded  = json_decode( $contents, true );
-
-        return is_array( $decoded ) ? $decoded : array();
+    private static function replace_file( string $source, string $destination ): bool {
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- WP_Filesystem_Direct::move() deletes the destination first, which would leave browsers without a file. A failure is handled by the caller.
+        return @rename( $source, $destination );
     }
 
     /**
-     * Return an initialized WP_Filesystem instance.
+     * Return the filesystem that accesses files directly.
      *
-     * @return \WP_Filesystem_Base|null Null when WordPress can't access the files.
+     * @return \WP_Filesystem_Direct
      */
-    private static function get_filesystem(): ?\WP_Filesystem_Base {
-        global $wp_filesystem;
+    private static function get_filesystem(): \WP_Filesystem_Direct {
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
 
-        if ( empty( $wp_filesystem ) ) {
-            require_once ABSPATH . '/wp-admin/includes/file.php';
-            WP_Filesystem();
-        }
-
-        // WordPress also leaves an instance when it can't connect, and using that is a fatal error.
-        $errors = $wp_filesystem->errors ?? null;
-        if ( is_wp_error( $errors ) && $errors->has_errors() ) {
-            return null;
-        }
-
-        return $wp_filesystem ?? null;
+        return new \WP_Filesystem_Direct( true );
     }
 }

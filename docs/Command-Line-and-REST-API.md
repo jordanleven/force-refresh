@@ -38,7 +38,7 @@ wp force-refresh status --format=json
 - A command that fails prints the reason and exits with a code other than 0, so a deploy script can stop on it. That includes a refresh that could not be saved, a page that doesn't exist or isn't published, and a time in the past.
 - `schedule` reads the time in the site's time zone, unless the time includes its own, such as `2027-01-31T20:00:00Z`. It prints the exact time it understood. Refreshes that are already scheduled are kept.
 - Scheduled refreshes run on WordPress cron. If your site has little traffic, run `wp cron event run --due-now` from a real cron job so they go out on time.
-- Run the commands as the user your web server runs as. If the update method is Static file, a file created by another user can stop refreshes from the admin page from reaching browsers.
+- Run the commands as the user your web server runs as. If the update method is Static file, a folder created by another user can stop refreshes from the admin page from reaching browsers.
 - On a multisite network, add `--url=<site>` to choose the site.
 
 To refresh every day at 3 AM, add this to the server's crontab:

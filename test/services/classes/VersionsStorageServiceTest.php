@@ -8,6 +8,7 @@
 namespace JordanLeven\Plugins\ForceRefresh\Services;
 
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/class-mocked-service-test-case.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
@@ -118,9 +119,14 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         // Default to static file polling disabled so existing tests are unaffected.
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->clear_option_map();
+        self::$mock_update_option->set_implementation( null );
         self::$mock_update_option->set_return_value( true );
 
         $file = self::$temp_dir . '/force-refresh/version.json';
+
+        if ( is_dir( dirname( $file ) ) ) {
+            chmod( dirname( $file ), 0755 );
+        }
 
         if ( file_exists( $file ) ) {
             unlink( $file );
@@ -178,6 +184,49 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
      */
     private function get_version_file_path(): string {
         return self::$temp_dir . '/force-refresh/version.json';
+    }
+
+    /**
+     * Write the version file, bypassing the service.
+     *
+     * @param array $data The data to write.
+     *
+     * @return void
+     */
+    private function write_version_file( array $data ): void {
+        $dir = dirname( $this->get_version_file_path() );
+        if ( ! is_dir( $dir ) ) {
+            mkdir( $dir, 0755, true );
+        }
+        file_put_contents( $this->get_version_file_path(), json_encode( $data ) );
+    }
+
+    /**
+     * Read the version file, bypassing the service.
+     *
+     * @return array
+     */
+    private function read_version_file(): array {
+        return json_decode( file_get_contents( $this->get_version_file_path() ), true );
+    }
+
+    /**
+     * Start with these options, and make update_option change what get_option returns.
+     *
+     * @param array $options The saved options.
+     *
+     * @return void
+     */
+    private function keep_saved_options( array $options ): void {
+        foreach ( $options as $name => $value ) {
+            self::$mock_get_option->set_option_value( $name, $value );
+        }
+        self::$mock_update_option->set_implementation(
+            function ( string $name, $value ) {
+                self::$mock_get_option->set_option_value( $name, $value );
+                return true;
+            }
+        );
     }
 
     /**
@@ -276,6 +325,18 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
+     * Another process can have refreshed another page since the list of pages was cached.
+     */
+    public function testSetPageVersionReadsTheOtherPagesFromTheDatabase(): void {
+        $GLOBALS['wp_cache_delete_calls'] = array();
+
+        Versions_Storage_Service::set_page_version( 42, 'newversion' );
+
+        $this->assertContains( array( 'force_refresh_page_versions', 'options' ), $GLOBALS['wp_cache_delete_calls'] );
+        $this->assertContains( array( 'alloptions', 'options' ), $GLOBALS['wp_cache_delete_calls'] );
+    }
+
+    /**
      * Updating the page version stores it in the single option.
      */
     public function testSetPageVersion() {
@@ -339,53 +400,36 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
-     * Version file is written when static file polling is enabled.
+     * Saving a version writes everything that is saved to the file, so a refresh of the site or a page
+     * that couldn't be written earlier isn't lost.
      */
-    public function testSetSiteVersionWritesFileWhenOptionIsOn(): void {
-        self::$mock_get_option->set_return_value( true );
-
-        Versions_Storage_Service::set_site_version( 'abc12345' );
-
-        $this->assertFileExists( $this->get_version_file_path() );
-        $content = json_decode( file_get_contents( $this->get_version_file_path() ), true );
-        $this->assertSame( 'abc12345', $content['site'] );
-    }
-
-    /**
-     * Existing page entries are preserved when the site version is updated.
-     */
-    public function testSetSiteVersionPreservesExistingPageEntries(): void {
-        self::$mock_get_option->set_return_value( true );
-
-        $dir = self::$temp_dir . '/force-refresh';
-
-        if ( ! is_dir( $dir ) ) {
-            mkdir( $dir, 0755, true );
-        }
-
-        file_put_contents(
-            $this->get_version_file_path(),
-            json_encode( array( 'site' => 'old', 'pages' => array( '42' => 'xyz' ) ) )
+    #[DataProvider( 'provideSaves' )]
+    public function testSavingAVersionWritesAllVersions( callable $save, array $expected ): void {
+        $this->keep_saved_options(
+            array(
+                'force_refresh_use_static_file_polling' => '1',
+                'force_refresh_current_site_version'    => 'site-saved',
+                'force_refresh_page_versions'           => array( 7 => 'page-saved' ),
+            )
         );
+        $this->write_version_file( array( 'site' => 'outdated' ) );
 
-        Versions_Storage_Service::set_site_version( 'newversion' );
+        $save();
 
-        $content = json_decode( file_get_contents( $this->get_version_file_path() ), true );
-        $this->assertSame( 'newversion', $content['site'] );
-        $this->assertSame( 'xyz', $content['pages']['42'] );
+        $this->assertSame( $expected, $this->read_version_file() );
     }
 
-    /**
-     * Page-specific refresh updates the pages key in the version file.
-     */
-    public function testSetPageVersionWritesPageEntryWhenOptionIsOn(): void {
-        self::$mock_get_option->set_return_value( true );
-
-        Versions_Storage_Service::set_page_version( 42, 'pageversion' );
-
-        $this->assertFileExists( $this->get_version_file_path() );
-        $content = json_decode( file_get_contents( $this->get_version_file_path() ), true );
-        $this->assertSame( 'pageversion', $content['pages']['42'] );
+    public static function provideSaves(): array {
+        return array(
+            'site' => array(
+                fn () => Versions_Storage_Service::set_site_version( 'new' ),
+                array( 'site' => 'new', 'pages' => array( 7 => 'page-saved' ) ),
+            ),
+            'page' => array(
+                fn () => Versions_Storage_Service::set_page_version( 42, 'new' ),
+                array( 'site' => 'site-saved', 'pages' => array( 7 => 'page-saved', 42 => 'new' ) ),
+            ),
+        );
     }
 
     /**
@@ -433,6 +477,41 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         $this->assertArrayHasKey( 'pages', $content );
         $this->assertSame( 'pv1', $content['pages']['10'] );
         $this->assertSame( 'pv2', $content['pages']['20'] );
+    }
+
+    /**
+     * A refresh that is saved by another request while the file is written ends up in it too.
+     */
+    public function testSyncVersionFileIncludesARefreshSavedMeanwhile(): void {
+        $this->keep_saved_options( array( 'force_refresh_current_site_version' => 'mine' ) );
+        $rename = new Mocks\Mock_Function(
+            __NAMESPACE__,
+            'rename',
+            function ( string $from, string $to ) {
+                self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'theirs' );
+                return \rename( $from, $to );
+            }
+        );
+
+        try {
+            $this->assertTrue( Versions_Storage_Service::sync_version_file() );
+        } finally {
+            $rename->disable();
+        }
+        $this->assertSame( array( 'site' => 'theirs' ), $this->read_version_file() );
+    }
+
+    /**
+     * A file that can't be written isn't a success.
+     */
+    public function testSyncVersionFileReturnsFalseWhenTheFileStaysOutdated(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'new' );
+        $this->write_version_file( array( 'site' => 'old' ) );
+        chmod( $this->get_version_file_path(), 0444 );
+        chmod( dirname( $this->get_version_file_path() ), 0555 );
+
+        $this->assertFalse( Versions_Storage_Service::sync_version_file() );
+        $this->assertSame( array( 'site' => 'old' ), $this->read_version_file() );
     }
 
     /**
