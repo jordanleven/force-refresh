@@ -7,6 +7,7 @@
 
 namespace JordanLeven\Plugins\ForceRefresh;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
 
@@ -119,6 +120,21 @@ final class ActionsClientTest extends TestCase {
     }
 
     /**
+     * Start every test with the default settings and no filters.
+     *
+     * @return void
+     */
+    public function setUp(): void {
+        self::$mock_get_option_services->set_return_value( false );
+        self::$mock_get_option_services->clear_option_map();
+        self::$mock_get_option_services->set_option_value( 'force_refresh_refresh_interval', 120 );
+
+        foreach ( array( 'refresh_interval', 'client_data', 'enqueue_client_script' ) as $hook ) {
+            \remove_all_filters( 'force_refresh/' . $hook );
+        }
+    }
+
+    /**
      * Test that versionFileUrl is null when static file polling is disabled.
      */
     public function testVersionFileUrlIsNullWhenOptionIsDisabled(): void {
@@ -139,5 +155,141 @@ final class ActionsClientTest extends TestCase {
 
         $this->assertNotNull( $data['versionFileUrl'] );
         $this->assertStringContainsString( 'version.json', $data['versionFileUrl'] );
+    }
+
+    /**
+     * Test that a saved interval is left alone when nothing filters it, even one outside the limits.
+     */
+    public function testSavedIntervalIsUnchangedWithoutFilters(): void {
+        self::$mock_get_option_services->set_option_value( 'force_refresh_refresh_interval', 10 );
+
+        $this->assertSame( 10, get_client_localized_data()['refreshInterval'] );
+    }
+
+    /**
+     * Filtered intervals, and what the page should use when 120 is saved.
+     *
+     * @return array
+     */
+    public static function filtered_intervals(): array {
+        return array(
+            'valid'          => array( 300, 300 ),
+            'numeric string' => array( '300', 300 ),
+            'minimum'        => array( 30, 30 ),
+            'maximum'        => array( 14400, 14400 ),
+            'zero'           => array( 0, 120 ),
+            'negative'       => array( -60, 120 ),
+            'too short'      => array( 29, 120 ),
+            'too long'       => array( 14401, 120 ),
+            'no return'      => array( null, 120 ),
+            'text'           => array( 'often', 120 ),
+            'array'          => array( array( 300 ), 120 ),
+            'not a number'   => array( NAN, 120 ),
+            'infinite'       => array( INF, 120 ),
+        );
+    }
+
+    /**
+     * Test that both filters that can change the interval only accept a valid one.
+     *
+     * @param mixed $filtered The filtered interval.
+     * @param int   $expected The interval the page should use.
+     */
+    #[DataProvider( 'filtered_intervals' )]
+    public function testFilteredIntervalIsValidated( $filtered, int $expected ): void {
+        \add_filter( 'force_refresh/refresh_interval', fn () => $filtered );
+        $this->assertSame( $expected, get_client_localized_data()['refreshInterval'] );
+
+        \remove_all_filters( 'force_refresh/refresh_interval' );
+        \add_filter( 'force_refresh/client_data', fn ( $data ) => array( 'refreshInterval' => $filtered ) + $data );
+        $this->assertSame( $expected, get_client_localized_data()['refreshInterval'] );
+    }
+
+    /**
+     * Test that the client data can be changed and added to.
+     */
+    public function testClientDataCanBeFiltered(): void {
+        $expected = array(
+            'versionFileUrl' => 'https://cdn.example.com/version.json',
+            'custom'         => 'value',
+        ) + get_client_localized_data();
+        \add_filter(
+            'force_refresh/client_data',
+            fn ( $data ) => array_merge(
+                $data,
+                array(
+                    'versionFileUrl' => 'https://cdn.example.com/version.json',
+                    'custom'         => 'value',
+                )
+            )
+        );
+
+        $this->assertEquals( $expected, get_client_localized_data() );
+    }
+
+    /**
+     * Filtered client data that can't be used.
+     *
+     * @return array
+     */
+    public static function invalid_client_data(): array {
+        return array(
+            'no return'        => array( null ),
+            'everything gone'  => array( array() ),
+            'not encodable'    => array( array( 'custom' => NAN ) ),
+            'invalid endpoint' => array( array( 'apiEndpoint' => null ) ),
+            'empty endpoint'   => array( array( 'apiEndpoint' => '' ) ),
+            'invalid post ID'  => array( array( 'postId' => 'home' ) ),
+            'empty list as ID' => array( array( 'postId' => array() ) ),
+        );
+    }
+
+    /**
+     * Test that client data that can't be used is replaced with the original.
+     *
+     * @param mixed $filtered The filtered data.
+     */
+    #[DataProvider( 'invalid_client_data' )]
+    public function testInvalidClientDataIsIgnored( $filtered ): void {
+        $expected = get_client_localized_data();
+        \add_filter( 'force_refresh/client_data', fn () => $filtered );
+
+        $this->assertEquals( $expected, get_client_localized_data() );
+    }
+
+    /**
+     * Test that only false stops the script from loading.
+     */
+    public function testOnlyFalseStopsTheScript(): void {
+        $this->assertTrue( should_enqueue_client_script() );
+
+        \add_filter( 'force_refresh/enqueue_client_script', fn () => null );
+        $this->assertTrue( should_enqueue_client_script() );
+
+        \add_filter( 'force_refresh/enqueue_client_script', fn () => false );
+        $this->assertFalse( should_enqueue_client_script() );
+    }
+
+    /**
+     * Test that the page gets the script and its data, unless a filter turns it off.
+     */
+    public function testScriptIsEnqueuedUnlessTurnedOff(): void {
+        $mock_add_script = new Mocks\Mock_Function( __NAMESPACE__, 'add_script' );
+        $mock_localize   = new Mocks\Mock_Function( __NAMESPACE__, 'wp_localize_script' );
+        $mock_enqueue    = new Mocks\Mock_Function( __NAMESPACE__, 'wp_enqueue_script' );
+
+        enqueue_client_script();
+        $this->assertSame( 1, $mock_add_script->get_invocation_count() );
+        $this->assertSame( get_client_localized_data(), $mock_localize->get_last_invocation_arguments()[2] );
+        $this->assertSame( 1, $mock_enqueue->get_invocation_count() );
+
+        \add_filter( 'force_refresh/enqueue_client_script', fn () => false );
+        enqueue_client_script();
+        $this->assertSame( 1, $mock_add_script->get_invocation_count() );
+        $this->assertSame( 1, $mock_enqueue->get_invocation_count() );
+
+        $mock_add_script->disable();
+        $mock_localize->disable();
+        $mock_enqueue->disable();
     }
 }

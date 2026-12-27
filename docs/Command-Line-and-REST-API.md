@@ -1,10 +1,12 @@
 # Command Line and REST API
 
-Refresh your visitors' browsers from a deploy script or a real cron job, with [WP-CLI](https://wp-cli.org) or, on hosts without it, the WordPress REST API.
+Refresh your visitors' browsers from a deploy script or a real cron job, with [WP-CLI][wp-cli] or, on hosts without it, the WordPress REST API.
 
 Browsers refresh the next time they check, which is every two minutes unless you changed the refresh interval.
 
-The commands are new in version 4.1.0. The REST requests worked before, but only since version 4.1.0 can you rely on them: a change that breaks the commands or the three requests on this page only comes with a new major version. See [What you can rely on](#what-you-can-rely-on).
+The commands are new in version 4.1.0. The REST requests worked before, but only since version 4.1.0 can you rely on them: a change that breaks the commands or the three requests on this page only comes with a new major version. See [What you can rely on][what-you-can-rely-on].
+
+To refresh from PHP, or to run your own code after a refresh, see [Developer Hooks][developer-hooks].
 
 ## WP-CLI
 
@@ -120,3 +122,7 @@ An accepted request returns JSON with a `message` and a `data` object:
 | `schedule-site-version` | `scheduled_refresh_time`: when the site will refresh.<br>`id`: the ID of the scheduled refresh, as text. |
 
 Times are Unix timestamps in seconds. A rejected request returns JSON with a `message` that says why.
+
+[developer-hooks]: Developer-Hooks.md
+[what-you-can-rely-on]: #what-you-can-rely-on
+[wp-cli]: https://wp-cli.org

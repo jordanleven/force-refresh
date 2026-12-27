@@ -121,7 +121,7 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
      * @return  void
      */
     public function executeSiteRefresh( string $uuid ): void {
-        Refresh_Service::update_version_site();
+        Refresh_Service::update_version_site( Refresh_Service::SOURCE_SCHEDULE );
     }
 
     /**

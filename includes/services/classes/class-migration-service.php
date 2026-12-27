@@ -81,6 +81,10 @@ class Migration_Service {
             $versions[ (string) $row->post_id ] = $row->meta_value;
         }
 
+        // Another plugin can refresh a page before this runs, so keep the versions that are already there.
+        $existing = get_option( Versions_Storage_Service::OPTION_PAGE_VERSIONS, array() );
+        $versions = ( is_array( $existing ) ? $existing : array() ) + $versions;
+
         update_option( Versions_Storage_Service::OPTION_PAGE_VERSIONS, $versions );
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_key

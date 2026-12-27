@@ -70,6 +70,7 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         self::$mock_get_option->clear_option_map();
         self::$mock_update_option->resetInvocationIndex();
         self::$mock_update_option->set_return_value( true );
+        \remove_all_filters( 'force_refresh/refreshed' );
     }
 
     public static function tearDownAfterClass(): void {
@@ -198,6 +199,56 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         $this->assertNull( Refresh_Service::update_version_page( 42 ) );
         $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
         $this->assertSame( 'force_refresh_page_versions', self::$mock_update_option->get_last_invocation_arguments()[0] );
+    }
+
+    /**
+     * Record every call to the public action.
+     *
+     * @return \ArrayObject The arguments of each call.
+     */
+    private static function record_refreshed_actions(): \ArrayObject {
+        $calls = new \ArrayObject();
+        \add_filter(
+            'force_refresh/refreshed',
+            function ( ...$args ) use ( $calls ) {
+                $calls[] = $args;
+            }
+        );
+        return $calls;
+    }
+
+    /**
+     * A site refresh fires the public action once, with where it came from.
+     */
+    public function testSiteRefreshFiresAction(): void {
+        $calls = self::record_refreshed_actions();
+
+        Refresh_Service::update_version_site( Refresh_Service::SOURCE_SCHEDULE );
+
+        $this->assertSame( array( array( 'site', 0, 'schedule' ) ), $calls->getArrayCopy() );
+    }
+
+    /**
+     * A page refresh fires the public action once, with its post ID.
+     */
+    public function testPageRefreshFiresAction(): void {
+        $calls = self::record_refreshed_actions();
+
+        Refresh_Service::update_version_page( 42, Refresh_Service::SOURCE_BUTTON );
+
+        $this->assertSame( array( array( 'page', 42, 'button' ) ), $calls->getArrayCopy() );
+    }
+
+    /**
+     * A refresh that could not be saved returns null and doesn't fire the public action.
+     */
+    public function testRefreshThatFailsToSaveFiresNoAction(): void {
+        $calls = self::record_refreshed_actions();
+        self::$mock_update_option->set_return_value( false );
+
+        $this->assertNull( Refresh_Service::update_version_site() );
+        $this->assertNull( Refresh_Service::update_version_page( 42 ) );
+        $this->assertCount( 0, $calls );
     }
 
     /**

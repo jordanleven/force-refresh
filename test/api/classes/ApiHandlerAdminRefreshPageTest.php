@@ -264,6 +264,26 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     }
 
     /**
+     * Test that the public refreshed action names the source.
+     */
+    public function testRefreshPageNamesTheButtonAsSource() {
+        $sources = array();
+        \add_filter(
+            'force_refresh/refreshed',
+            function ( $scope, $post_id, $source ) use ( &$sources ) {
+                $sources[] = $source;
+            }
+        );
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'postId', 1 );
+        ( new Api_Handler_Admin_Refresh_Page() )->refresh_page( $request );
+
+        \remove_all_filters( 'force_refresh/refreshed' );
+        $this->assertSame( array( 'button' ), $sources );
+    }
+
+    /**
      * Test that get_rest_endpoint returns the correct URL.
      */
     public function testGetRestEndpointReturnsCorrectUrl() {

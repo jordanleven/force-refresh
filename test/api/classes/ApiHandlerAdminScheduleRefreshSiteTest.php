@@ -242,6 +242,25 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
     }
 
     /**
+     * Test that the public refreshed action names the source.
+     */
+    public function testExecuteSiteRefreshNamesTheScheduleAsSource() {
+        $sources = array();
+        \add_filter(
+            'force_refresh/refreshed',
+            function ( $scope, $post_id, $source ) use ( &$sources ) {
+                $sources[] = $source;
+            }
+        );
+
+        self::$mock_update_option_services->set_return_value( true );
+        ( new Api_Handler_Admin_Schedule_Refresh_Site() )->executeSiteRefresh( 'uuid' );
+
+        \remove_all_filters( 'force_refresh/refreshed' );
+        $this->assertSame( array( 'schedule' ), $sources );
+    }
+
+    /**
      * Test that track_cron_run saves the latest cron timestamp during cron requests.
      */
     public function testTrackCronRunSavesLatestCronTimestampDuringCronRequests() {

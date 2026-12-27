@@ -1,0 +1,5 @@
+kind: Feature (minor)
+body: Developers can now connect Force Refresh to other plugins, themes and deploy scripts. New PHP functions refresh the site or a single page, and new hooks can run code after a refresh, change how often pages check, or turn refreshes off on some pages.
+time: 2026-12-26T19:00:00.000000-05:00
+custom:
+    Icon: sliders

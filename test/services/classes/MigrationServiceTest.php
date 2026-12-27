@@ -141,6 +141,33 @@ final class MigrationServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
+     * Keeps a page version that was saved just before the migration ran.
+     */
+    public function testMigrationKeepsNewerPageVersions(): void {
+        self::$mock_get_option->set_option_value( Versions_Storage_Service::OPTION_PAGE_VERSIONS, array( '10' => 'newer' ) );
+
+        $rows = array();
+        foreach ( array( '10', '20' ) as $post_id ) {
+            $row             = new \stdClass();
+            $row->post_id    = $post_id;
+            $row->meta_value = 'legacy';
+            $rows[]          = $row;
+        }
+        self::$wpdb->set_next_results( $rows );
+        self::$mock_update_option->resetInvocationIndex();
+
+        Migration_Service::run_pending();
+
+        $this->assertSame(
+            array(
+                '10' => 'newer',
+                '20' => 'legacy',
+            ),
+            self::$mock_update_option->get_invocation_arguments( 0 )[1]
+        );
+    }
+
+    /**
      * Deletes the legacy post meta rows after migrating.
      */
     public function testMigrationDeletesLegacyPostMeta(): void {

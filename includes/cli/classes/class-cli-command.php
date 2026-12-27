@@ -198,8 +198,8 @@ class Cli_Command {
      */
     private static function request_refresh( ?int $page_id = null ): void {
         $version = null === $page_id
-            ? Refresh_Service::update_version_site()
-            : Refresh_Service::update_version_page( $page_id );
+            ? Refresh_Service::update_version_site( Refresh_Service::SOURCE_CLI )
+            : Refresh_Service::update_version_page( $page_id, Refresh_Service::SOURCE_CLI );
 
         if ( null === $version ) {
             \WP_CLI::error( 'The refresh could not be saved, so browsers won\'t refresh. Please try again.' );
@@ -213,7 +213,12 @@ class Cli_Command {
         $file         = Version_File_Service::read();
         $file_version = null === $page_id ? $file['site'] ?? null : $file['pages'][ $page_id ] ?? null;
 
-        if ( $version !== $file_version ) {
+        // Code that runs after a refresh can request another one, so compare with the latest version.
+        $latest_version = null === $page_id
+            ? Versions_Storage_Service::get_site_version()
+            : Versions_Storage_Service::get_page_version( $page_id );
+
+        if ( $latest_version !== $file_version ) {
             \WP_CLI::error(
                 'The static file could not be updated, so browsers won\'t refresh. Run this command as a user that can write to the uploads directory.'
             );

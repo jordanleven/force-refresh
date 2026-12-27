@@ -12,6 +12,12 @@
       <exclude name="Generic.WhiteSpace.DisallowSpaceIndent" />
       <exclude name="WordPress.WhiteSpace.PrecisionAlignment.Found" />
   </rule>
+  <!-- Our public hooks are named force_refresh/hook_name. -->
+  <rule ref="WordPress.NamingConventions.ValidHookName">
+      <properties>
+          <property name="additionalWordDelimiters" value="/"/>
+      </properties>
+  </rule>
   <rule ref="Generic.WhiteSpace.ScopeIndent">
       <properties>
           <property name="tabIndent" value="false"/>

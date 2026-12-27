@@ -35,7 +35,8 @@ define( 'WP_FORCE_REFRESH_REPOSITORY_SLUG', 'force-refresh' );
 define( 'WP_FORCE_REFRESH_CAPABILITY', 'invoke_force_refresh' );
 // Define the option for whether or not debug mode is active.
 define( 'WP_FORCE_REFRESH_OPTION_DEBUG_ACTIVE_DATE', 'force_refresh_debug_active_date' );
-// All the post types to exclude force refreshing from.
+// All the post types to exclude force refreshing from. The force_refresh/excluded_post_types filter
+// can change which ones don't get the Force Refresh box in their editor.
 define( 'WP_FORCE_REFRESH_EXCLUDE_FROM_POST_TYPES', array( 'attachment' ) );
 // The action used by browsers to get the current site and page versions. This is used to generate
 // the nonce.
@@ -55,6 +56,8 @@ function get_main_plugin_file() {
 require_once __DIR__ . '/includes/autoload.php';
 // Include the functions file.
 require_once __DIR__ . '/includes/functions.php';
+// Include the public functions for other plugins and themes.
+require_once __DIR__ . '/includes/public-api.php';
 // Register all of our actions.
 require_once __DIR__ . '/includes/actions/actions.php';
 // Include the API call functions.

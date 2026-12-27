@@ -25,6 +25,7 @@ Force Refresh gives you a fast, reliable way to request or schedule browser refr
 - Extend refresh permissions to any role with the "Invoke Force Refresh" capability.
 - Refresh from a deploy script or cron job with WP-CLI or the REST API.
 - Works with both parent and child themes.
+- Connect your own code with [PHP functions, actions and filters](https://github.com/jordanleven/force-refresh/blob/master/docs/Developer-Hooks.md).
 
 ## Feature Requests and Bug Reports
 

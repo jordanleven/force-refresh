@@ -91,6 +91,60 @@ if ( ! function_exists( 'add_action' ) ) {
     }
 }
 
+if ( ! defined( 'REFRESH_INTERVAL_CUSTOM_MINIMUM_IN_SECONDS' ) ) {
+    define( 'REFRESH_INTERVAL_CUSTOM_MINIMUM_IN_SECONDS', 30 );
+}
+
+if ( ! defined( 'REFRESH_INTERVAL_CUSTOM_MAXIMUM_IN_SECONDS' ) ) {
+    define( 'REFRESH_INTERVAL_CUSTOM_MAXIMUM_IN_SECONDS', 14400 );
+}
+
+if ( ! function_exists( 'apply_filters' ) ) {
+    /**
+     * Stubs for WordPress hooks that run the callbacks added with `add_filter`.
+     */
+    function add_filter( string $hook, callable $callback ): bool {
+        $GLOBALS['wp_stub_hooks'][ $hook ][] = $callback;
+        return true;
+    }
+
+    function remove_all_filters( string $hook ): bool {
+        unset( $GLOBALS['wp_stub_hooks'][ $hook ] );
+        return true;
+    }
+
+    function apply_filters( string $hook, $value, ...$args ) {
+        foreach ( $GLOBALS['wp_stub_hooks'][ $hook ] ?? array() as $callback ) {
+            $value = $callback( $value, ...$args );
+        }
+        return $value;
+    }
+
+    function do_action( string $hook, ...$args ): void {
+        foreach ( $GLOBALS['wp_stub_hooks'][ $hook ] ?? array() as $callback ) {
+            $callback( ...$args );
+        }
+    }
+}
+
+if ( ! function_exists( 'wp_json_encode' ) ) {
+    function wp_json_encode( $data ) {
+        return json_encode( $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+    }
+}
+
+if ( ! function_exists( 'get_option' ) ) {
+    function get_option( string $name, $fallback = false ) {
+        return $GLOBALS['wp_stub_options'][ $name ] ?? $fallback;
+    }
+}
+
+if ( ! function_exists( 'get_post' ) ) {
+    function get_post( $post_id ): ?object {
+        return in_array( $post_id, $GLOBALS['wp_stub_post_ids'] ?? array(), true ) ? (object) array( 'ID' => $post_id ) : null;
+    }
+}
+
 if ( ! function_exists( 'wp_unslash' ) ) {
     function wp_unslash( string $value ): string {
         return stripslashes( $value );

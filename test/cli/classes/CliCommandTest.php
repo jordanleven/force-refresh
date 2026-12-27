@@ -176,6 +176,69 @@ final class CliCommandTest extends TestCase {
     }
 
     /**
+     * The public refreshed action says that the refresh came from the command line.
+     */
+    public function testRefreshesNameTheCommandLineAsSource(): void {
+        $actions = array();
+        \add_filter(
+            'force_refresh/refreshed',
+            function ( ...$args ) use ( &$actions ) {
+                $actions[] = $args;
+            }
+        );
+
+        ( new Cli_Command() )->site();
+        ( new Cli_Command() )->page( array( '7' ) );
+
+        \remove_all_filters( 'force_refresh/refreshed' );
+        $this->assertSame( array( array( 'site', 0, 'cli' ), array( 'page', 7, 'cli' ) ), $actions );
+    }
+
+    /**
+     * Code that runs after a refresh can request another one, which isn't a failure.
+     */
+    public function testANewerRefreshDuringTheActionSucceeds(): void {
+        \add_filter(
+            'force_refresh/refreshed',
+            function () {
+                self::$options['force_refresh_current_site_version'] = 'newer123';
+            }
+        );
+
+        ( new Cli_Command() )->site();
+
+        \remove_all_filters( 'force_refresh/refreshed' );
+        $this->assertCount( 1, \WP_CLI::$successes );
+    }
+
+    /**
+     * A newer refresh also succeeds with a static file, as long as the file has the latest version.
+     */
+    #[DataProvider( 'provideRefreshCommands' )]
+    public function testANewerRefreshInTheStaticFileSucceeds( string $command, array $args ): void {
+        self::$options['force_refresh_use_static_file_polling'] = true;
+        mkdir( self::$uploads_dir . '/force-refresh', 0755, true );
+        \add_filter(
+            'force_refresh/refreshed',
+            function () {
+                self::$options['force_refresh_current_site_version'] = 'newer123';
+                self::$options['force_refresh_page_versions']        = array( '7' => 'newer123' );
+                file_put_contents(
+                    self::$uploads_dir . '/force-refresh/version.json',
+                    '{"site":"newer123","pages":{"7":"newer123"}}'
+                );
+            }
+        );
+
+        try {
+            ( new Cli_Command() )->$command( $args );
+        } finally {
+            \remove_all_filters( 'force_refresh/refreshed' );
+        }
+        $this->assertCount( 1, \WP_CLI::$successes );
+    }
+
+    /**
      * Pages that browsers can't have open are errors, and nothing is saved.
      */
     #[DataProvider( 'provideRejectedPages' )]
