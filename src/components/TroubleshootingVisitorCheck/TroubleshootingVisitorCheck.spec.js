@@ -86,6 +86,13 @@ describe('TroubleshootingVisitorCheck', () => {
     expect(en.VISITOR_CHECK[`RESULT_${key}_DETAIL`]).toBeTruthy();
   });
 
+  // Developers can turn the script off with the `force_refresh/enqueue_client_script` filter.
+  it('names code on the site as a possible cause when the homepage has no script', () => {
+    expect(en.VISITOR_CHECK.RESULT_HOMEPAGE_NO_SCRIPT_DETAIL).toContain(
+      'A caching or optimization plugin, code on your site, or a login or maintenance page, could be the cause.',
+    );
+  });
+
   it('shows only the result and its time when it is good', async () => {
     const wrapper = await runCheck(buildResult());
     expect(wrapper.find('[data-test="visitor-check-time"]').text()).toContain('VISITOR_CHECK.CHECKED_ON|time=');

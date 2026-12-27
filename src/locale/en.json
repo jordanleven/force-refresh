@@ -165,7 +165,7 @@
     "RESULT_HOMEPAGE_ERROR_STATUS": "Your homepage answered with an error",
     "RESULT_HOMEPAGE_ERROR_STATUS_DETAIL": "The version check is current, but visitors can't open the homepage while this happens.",
     "RESULT_HOMEPAGE_NO_SCRIPT": "Force Refresh wasn't found on your homepage",
-    "RESULT_HOMEPAGE_NO_SCRIPT_DETAIL": "The version check is current, but the homepage may not refresh for visitors. A caching or optimization plugin, or a login or maintenance page, could be the cause.",
+    "RESULT_HOMEPAGE_NO_SCRIPT_DETAIL": "The version check is current, but the homepage may not refresh for visitors. A caching or optimization plugin, code on your site, or a login or maintenance page, could be the cause.",
     "RESULT_HOMEPAGE_NO_VERSION": "We couldn't tell how old your homepage is",
     "RESULT_HOMEPAGE_NO_VERSION_DETAIL": "The version check is current, but the homepage has no version in it. It may have been saved before Force Refresh was updated. Clear the page cache, then check again.",
     "RESULT_HOMEPAGE_OTHER_ADDRESS": "We can't check your homepage from here",
