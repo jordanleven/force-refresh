@@ -52,6 +52,10 @@ if ( ! class_exists( 'WP_Error' ) ) {
             return $this->message;
         }
 
+        public function has_errors(): bool {
+            return '' !== $this->message;
+        }
+
         public function get_error_data() {
             return $this->data;
         }

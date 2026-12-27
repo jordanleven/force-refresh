@@ -117,6 +117,38 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
+     * WordPress leaves a filesystem behind when it can't connect to it, such as FTP without a
+     * password. Using it is a fatal error, so the file counts as unavailable.
+     */
+    public function testAFilesystemThatCouldNotConnectIsNotUsed(): void {
+        global $wp_filesystem;
+        $wp_filesystem_before = $wp_filesystem;
+        $wp_filesystem        = new class() extends \WP_Filesystem_Base {
+            public $errors;
+
+            public function __construct() {
+                $this->errors = new \WP_Error( 'empty_password', 'FTP password is required' );
+            }
+
+            public function exists( $path ) {
+                throw new \TypeError( 'The filesystem is not connected.' );
+            }
+
+            public function is_dir( $path ) {
+                return $this->exists( $path );
+            }
+        };
+
+        try {
+            Version_File_Service::write( array( 'site' => 'abc12345' ) );
+            Version_File_Service::delete();
+            $this->assertSame( array(), Version_File_Service::read() );
+        } finally {
+            $wp_filesystem = $wp_filesystem_before;
+        }
+    }
+
+    /**
      * Returns the decoded JSON content when the file exists.
      */
     public function testReadReturnsDecodedContentWhenFileExists(): void {

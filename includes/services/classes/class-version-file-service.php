@@ -141,7 +141,7 @@ class Version_File_Service {
     /**
      * Return an initialized WP_Filesystem instance.
      *
-     * @return \WP_Filesystem_Base
+     * @return \WP_Filesystem_Base|null Null when WordPress can't access the files.
      */
     private static function get_filesystem(): ?\WP_Filesystem_Base {
         global $wp_filesystem;
@@ -149,6 +149,12 @@ class Version_File_Service {
         if ( empty( $wp_filesystem ) ) {
             require_once ABSPATH . '/wp-admin/includes/file.php';
             WP_Filesystem();
+        }
+
+        // WordPress also leaves an instance when it can't connect, and using that is a fatal error.
+        $errors = $wp_filesystem->errors ?? null;
+        if ( is_wp_error( $errors ) && $errors->has_errors() ) {
+            return null;
         }
 
         return $wp_filesystem ?? null;
