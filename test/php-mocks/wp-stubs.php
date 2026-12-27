@@ -81,6 +81,16 @@ if ( ! function_exists( 'wp_delete_file' ) ) {
     }
 }
 
+if ( ! function_exists( 'wp_cache_delete' ) ) {
+    /**
+     * Stub for wp_cache_delete that records each call, so tests can check what was deleted.
+     */
+    function wp_cache_delete( $key, $group = '' ): bool {
+        $GLOBALS['wp_cache_delete_calls'][] = array( $key, $group );
+        return true;
+    }
+}
+
 if ( ! function_exists( 'plugins_api' ) ) {
     function plugins_api( $action, $args = array() ) {
         return new WP_Error();

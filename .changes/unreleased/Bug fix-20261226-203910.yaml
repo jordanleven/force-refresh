@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where a site or page refresh that WordPress couldn't save, for example because of a database error, still showed a success message. You now see an error, the refresh isn't counted, and your visitors' pages stay as they are until you try again.
+time: 2026-12-26T20:39:10.971941-05:00

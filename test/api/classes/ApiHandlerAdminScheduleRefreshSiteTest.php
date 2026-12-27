@@ -45,20 +45,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
     private static $mock_wp_hash;
 
     /**
-     * Mock for `delete_option` in the services namespace.
-     *
-     * @var Mocks\Mock_Delete_Option
-     */
-    private static $mock_delete_option;
-
-    /**
-     * Mock for `add_option` in the services namespace.
-     *
-     * @var Mocks\Mock_Add_Option
-     */
-    private static $mock_add_option;
-
-    /**
      * Mock for `get_option` in the API namespace.
      *
      * @var Mocks\Mock_Get_Option
@@ -171,8 +157,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
     public static function setUpBeforeClass(): void {
         self::$mock_current_time             = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
         self::$mock_wp_hash                  = new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE );
-        self::$mock_delete_option            = new Mocks\Mock_Delete_Option( self::SERVICES_NAMESPACE );
-        self::$mock_add_option               = new Mocks\Mock_Add_Option( self::SERVICES_NAMESPACE );
         self::$mock_get_option               = new Mocks\Mock_Get_Option( __NAMESPACE__ );
         self::$mock_wp_schedule_single_event = new Mocks\Mock_Wp_Schedule_Single_Event( __NAMESPACE__ );
         self::$mock_wp_clear_scheduled_hook  = new Mocks\Mock_Wp_Clear_Scheduled_Hook( __NAMESPACE__ );
@@ -207,8 +191,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
     public static function tearDownAfterClass(): void {
         self::$mock_current_time->disable();
         self::$mock_wp_hash->disable();
-        self::$mock_delete_option->disable();
-        self::$mock_add_option->disable();
         self::$mock_get_option->disable();
         self::$mock_wp_schedule_single_event->disable();
         self::$mock_wp_clear_scheduled_hook->disable();
@@ -252,13 +234,11 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      */
     public function testExecuteSiteRefreshSavesNewSiteVersion() {
         self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
-        self::$mock_delete_option->resetInvocationIndex();
-        self::$mock_add_option->resetInvocationIndex();
+        self::$mock_update_option_services->resetInvocationIndex();
 
         ( new Api_Handler_Admin_Schedule_Refresh_Site() )->executeSiteRefresh( time() );
 
-        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_delete_option->get_invocation_arguments( 0 )[0] );
-        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_add_option->get_invocation_arguments( 0 )[0] );
+        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_update_option_services->get_invocation_arguments( 0 )[0] );
     }
 
     /**

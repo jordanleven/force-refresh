@@ -21,13 +21,15 @@ class Refresh_Service {
      * Generate a new version, persist it as the site version, record when that
      * happened, increment the site refresh counter, and return the new version.
      *
-     * @return string The new site version.
+     * @return string|null The new site version, or null when it could not be saved.
      */
-    public static function update_version_site(): string {
+    public static function update_version_site(): ?string {
         $version = self::get_new_version();
-        if ( Versions_Storage_Service::set_site_version( $version ) ) {
-            update_option( self::OPTION_LAST_SITE_REFRESH, time() );
+        if ( ! Versions_Storage_Service::set_site_version( $version ) ) {
+            return null;
         }
+
+        update_option( self::OPTION_LAST_SITE_REFRESH, time() );
         Refresh_Counter_Service::increment_site_refresh_count();
         return $version;
     }
@@ -48,11 +50,14 @@ class Refresh_Service {
      *
      * @param int $page_id The post ID to refresh.
      *
-     * @return string The new page version.
+     * @return string|null The new page version, or null when it could not be saved.
      */
-    public static function update_version_page( int $page_id ): string {
+    public static function update_version_page( int $page_id ): ?string {
         $version = self::get_new_version();
-        Versions_Storage_Service::set_page_version( $page_id, $version );
+        if ( ! Versions_Storage_Service::set_page_version( $page_id, $version ) ) {
+            return null;
+        }
+
         Refresh_Counter_Service::increment_page_refresh_count( $page_id );
         return $version;
     }

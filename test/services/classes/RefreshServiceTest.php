@@ -24,12 +24,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
     /** @var Mocks\Mock_Get_Option */
     private static $mock_get_option;
 
-    /** @var Mocks\Mock_Add_Option */
-    private static $mock_add_option;
-
-    /** @var Mocks\Mock_Delete_Option */
-    private static $mock_delete_option;
-
     /** @var Mocks\Mock_Update_Option */
     private static $mock_update_option;
 
@@ -56,8 +50,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         mkdir( self::$temp_dir, 0755, true );
 
         self::$mock_get_option     = new Mocks\Mock_Get_Option( __NAMESPACE__ );
-        self::$mock_add_option     = new Mocks\Mock_Add_Option( __NAMESPACE__ );
-        self::$mock_delete_option  = new Mocks\Mock_Delete_Option( __NAMESPACE__ );
         self::$mock_update_option  = new Mocks\Mock_Update_Option( __NAMESPACE__ );
         self::$mock_current_time   = new Mocks\Mock_Current_Time( __NAMESPACE__ );
         self::$mock_wp_hash        = new Mocks\Mock_WP_Hash( __NAMESPACE__ );
@@ -77,15 +69,13 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->clear_option_map();
         self::$mock_update_option->resetInvocationIndex();
-        self::$mock_add_option->set_return_value( true );
+        self::$mock_update_option->set_return_value( true );
     }
 
     public static function tearDownAfterClass(): void {
         self::disable_mocks(
             array(
                 self::$mock_get_option,
-                self::$mock_add_option,
-                self::$mock_delete_option,
                 self::$mock_update_option,
                 self::$mock_current_time,
                 self::$mock_wp_hash,
@@ -179,20 +169,35 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         $before = time();
         Refresh_Service::update_version_site();
 
-        list( $option, $value ) = self::$mock_update_option->get_invocation_arguments( 0 );
+        // The version is saved first, then the time.
+        list( $option, $value ) = self::$mock_update_option->get_invocation_arguments( -1 );
         $this->assertSame( 'force_refresh_last_site_refresh', $option );
         $this->assertGreaterThanOrEqual( $before, $value );
         $this->assertLessThanOrEqual( time(), $value );
     }
 
     /**
-     * A site refresh that could not be saved leaves the previous time alone.
+     * A site refresh that could not be saved returns null, and records no time or count.
      */
-    public function testSiteRefreshThatFailsToSaveRecordsNoTime(): void {
-        self::$mock_add_option->set_return_value( false );
-        Refresh_Service::update_version_site();
+    public function testSiteRefreshThatFailsToSaveReturnsNull(): void {
+        self::$mock_update_option->set_return_value( false );
+        $calls_before = self::$mock_update_option->get_invocation_count();
 
-        $this->assertSame( 'force_refresh_refresh_count_site', self::$mock_update_option->get_invocation_arguments( 0 )[0] );
+        $this->assertNull( Refresh_Service::update_version_site() );
+        $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
+        $this->assertSame( 'force_refresh_current_site_version', self::$mock_update_option->get_last_invocation_arguments()[0] );
+    }
+
+    /**
+     * A page refresh that could not be saved returns null, and isn't counted.
+     */
+    public function testPageRefreshThatFailsToSaveReturnsNull(): void {
+        self::$mock_update_option->set_return_value( false );
+        $calls_before = self::$mock_update_option->get_invocation_count();
+
+        $this->assertNull( Refresh_Service::update_version_page( 42 ) );
+        $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
+        $this->assertSame( 'force_refresh_page_versions', self::$mock_update_option->get_last_invocation_arguments()[0] );
     }
 
     /**

@@ -27,13 +27,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     private static $mock_get_option;
 
     /**
-     * Our store for the mock of `add_option`.
-     *
-     * @var Mock
-     */
-    private static $mock_add_option;
-
-    /**
      * Our store for the mock of `delete_option`.
      *
      * @var Mock
@@ -100,7 +93,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         mkdir( self::$temp_dir, 0755, true );
 
         self::$mock_get_option     = new Mocks\Mock_Get_Option( __NAMESPACE__ );
-        self::$mock_add_option     = new Mocks\Mock_Add_Option( __NAMESPACE__ );
         self::$mock_delete_option  = new Mocks\Mock_Delete_Option( __NAMESPACE__ );
         self::$mock_update_option  = new Mocks\Mock_Update_Option( __NAMESPACE__ );
         self::$mock_current_time   = new Mocks\Mock_Current_Time( __NAMESPACE__ );
@@ -126,6 +118,7 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         // Default to static file polling disabled so existing tests are unaffected.
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->clear_option_map();
+        self::$mock_update_option->set_return_value( true );
 
         $file = self::$temp_dir . '/force-refresh/version.json';
 
@@ -143,7 +136,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         self::disable_mocks(
             array(
                 self::$mock_get_option,
-                self::$mock_add_option,
                 self::$mock_delete_option,
                 self::$mock_update_option,
                 self::$mock_current_time,
@@ -213,16 +205,74 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     public function testSetSiteVersion() {
         $site_version_new = '1984';
 
-        $this->assertEquals( self::$mock_add_option->get_invocation_count(), 0 );
-        $this->assertEquals( self::$mock_delete_option->get_invocation_count(), 0 );
+        $this->assertTrue( Versions_Storage_Service::set_site_version( $site_version_new ) );
 
-        Versions_Storage_Service::set_site_version( $site_version_new );
+        $this->assert_last_mock_call_equals( self::$mock_update_option, array( 'force_refresh_current_site_version', $site_version_new ) );
+    }
 
-        $this->assertEquals( self::$mock_add_option->get_invocation_count(), 1 );
-        $this->assertEquals( self::$mock_delete_option->get_invocation_count(), 1 );
+    /**
+     * A site version that could not be saved keeps the old version, so no page reloads.
+     */
+    public function testSetSiteVersionThatFailsToSaveKeepsTheOldVersion(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'oldversion' );
+        self::$mock_update_option->set_return_value( false );
+        $deletes_before = self::$mock_delete_option->get_invocation_count();
 
-        $this->assert_last_mock_argument_equals( self::$mock_delete_option, 0, 'force_refresh_current_site_version' );
-        $this->assert_last_mock_call_equals( self::$mock_add_option, array( 'force_refresh_current_site_version', $site_version_new ) );
+        $this->assertFalse( Versions_Storage_Service::set_site_version( 'newversion' ) );
+        $this->assertSame( $deletes_before, self::$mock_delete_option->get_invocation_count() );
+        $this->assertFileDoesNotExist( $this->get_version_file_path() );
+    }
+
+    /**
+     * WordPress' update_option returns false for an unchanged value, which is still saved.
+     */
+    public function testSetSiteVersionSucceedsWhenTheVersionIsAlreadyStored(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'sameversion' );
+        self::$mock_update_option->set_return_value( false );
+
+        $this->assertTrue( Versions_Storage_Service::set_site_version( 'sameversion' ) );
+    }
+
+    /**
+     * Another request may have just saved the same version, so the cached options are dropped before checking.
+     */
+    public function testSetSiteVersionChecksTheDatabaseInsteadOfTheCache(): void {
+        self::$mock_update_option->set_return_value( false );
+        $GLOBALS['wp_cache_delete_calls'] = array();
+
+        Versions_Storage_Service::set_site_version( 'newversion' );
+
+        $this->assertSame(
+            array(
+                array( 'force_refresh_current_site_version', 'options' ),
+                array( 'alloptions', 'options' ),
+                array( 'notoptions', 'options' ),
+            ),
+            $GLOBALS['wp_cache_delete_calls']
+        );
+    }
+
+    /**
+     * A page version that could not be saved isn't written to the version file.
+     */
+    public function testSetPageVersionThatFailsToSaveReturnsFalse(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array( '42' => 'oldversion' ) );
+        self::$mock_update_option->set_return_value( false );
+
+        $this->assertFalse( Versions_Storage_Service::set_page_version( 42, 'newversion' ) );
+        $this->assertFileDoesNotExist( $this->get_version_file_path() );
+    }
+
+    /**
+     * A page version that is already stored counts as saved.
+     */
+    public function testSetPageVersionSucceedsWhenTheVersionIsAlreadyStored(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array( '42' => 'sameversion' ) );
+        self::$mock_update_option->set_return_value( false );
+
+        $this->assertTrue( Versions_Storage_Service::set_page_version( 42, 'sameversion' ) );
     }
 
     /**

@@ -59,6 +59,13 @@ class Api_Handler_Admin_Refresh_Page extends Api_Handler_Admin implements Api_Ha
         $page_id      = $request->get_param( 'postId' ) ?? null;
         $page_version = Refresh_Service::update_version_page( $page_id );
 
+        if ( null === $page_version ) {
+            return $this->return_api_response(
+                \WP_Http::INTERNAL_SERVER_ERROR,
+                'Failed to refresh the page.'
+            );
+        }
+
         return $this->return_api_response(
             \WP_Http::CREATED,
             'You\'ve successfully requested all browsers to refresh this page.',

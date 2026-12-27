@@ -59,20 +59,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
     private static $mock_wp_hash;
 
     /**
-     * Mock for `delete_option` in the services namespace.
-     *
-     * @var Mocks\Mock_Delete_Option
-     */
-    private static $mock_delete_option;
-
-    /**
-     * Mock for `add_option` in the services namespace.
-     *
-     * @var Mocks\Mock_Add_Option
-     */
-    private static $mock_add_option;
-
-    /**
      * Mock for `register_rest_route`.
      *
      * @var Mocks\Mock_Register_Rest_Route
@@ -138,8 +124,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
         self::$mock_wp_json_encode         = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
         self::$mock_current_time           = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
         self::$mock_wp_hash                = new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE );
-        self::$mock_delete_option          = new Mocks\Mock_Delete_Option( self::SERVICES_NAMESPACE );
-        self::$mock_add_option             = new Mocks\Mock_Add_Option( self::SERVICES_NAMESPACE );
         self::$mock_register_rest_route    = new Mocks\Mock_Register_Rest_Route( __NAMESPACE__ );
         self::$mock_get_current_blog_id    = new Mocks\Mock_Get_Current_Blog_Id( __NAMESPACE__ );
         self::$mock_get_rest_url           = new Mocks\Mock_Get_Rest_Url( __NAMESPACE__ );
@@ -160,6 +144,15 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
     }
 
     /**
+     * Let saving succeed unless a test says otherwise.
+     *
+     * @return void
+     */
+    public function setUp(): void {
+        self::$mock_update_option_services->set_return_value( true );
+    }
+
+    /**
      * Test teardown.
      *
      * @return void
@@ -169,8 +162,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
         self::$mock_wp_json_encode->disable();
         self::$mock_current_time->disable();
         self::$mock_wp_hash->disable();
-        self::$mock_delete_option->disable();
-        self::$mock_add_option->disable();
         self::$mock_register_rest_route->disable();
         self::$mock_get_current_blog_id->disable();
         self::$mock_get_rest_url->disable();
@@ -197,15 +188,13 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
      */
     public function testRefreshSiteSavesSiteVersion() {
         self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
-        self::$mock_delete_option->resetInvocationIndex();
-        self::$mock_add_option->resetInvocationIndex();
+        self::$mock_update_option_services->resetInvocationIndex();
 
         ob_start();
         ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
         ob_get_clean();
 
-        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_delete_option->get_invocation_arguments( 0 )[0] );
-        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_add_option->get_invocation_arguments( 0 )[0] );
+        $this->assertEquals( 'force_refresh_current_site_version', self::$mock_update_option_services->get_invocation_arguments( 0 )[0] );
     }
 
     /**
@@ -230,6 +219,18 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
 
         $this->assertArrayHasKey( 'new_site_version', $data['data'] );
         $this->assertEquals( 'hash-198', $data['data']['new_site_version'] );
+    }
+
+    /**
+     * Test that refresh_site returns an error when the new version could not be saved.
+     */
+    public function testRefreshSiteReturnsErrorWhenNotSaved() {
+        self::$mock_update_option_services->set_return_value( false );
+
+        $response = ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
+
+        $this->assertEquals( 500, $response->get_status() );
+        $this->assertSame( array(), $response->get_data()['data'] );
     }
 
     /**

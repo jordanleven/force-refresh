@@ -152,6 +152,15 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     }
 
     /**
+     * Let saving succeed unless a test says otherwise.
+     *
+     * @return void
+     */
+    public function setUp(): void {
+        self::$mock_update_option_services->set_return_value( true );
+    }
+
+    /**
      * Test teardown.
      *
      * @return void
@@ -237,6 +246,21 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
         $this->assertEquals( $post_id, $data['data']['page_id'] );
         $this->assertEquals( 'hash-198', $data['data']['new_page_version'] );
         $this->assertEquals( $refresh_interval, $data['data']['refresh_interval'] );
+    }
+
+    /**
+     * Test that refresh_page returns an error when the new version could not be saved.
+     */
+    public function testRefreshPageReturnsErrorWhenNotSaved() {
+        self::$mock_update_option_services->set_return_value( false );
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'postId', 1 );
+
+        $response = ( new Api_Handler_Admin_Refresh_Page() )->refresh_page( $request );
+
+        $this->assertEquals( 500, $response->get_status() );
+        $this->assertSame( array(), $response->get_data()['data'] );
     }
 
     /**

@@ -33,11 +33,12 @@ class Versions_Storage_Service {
      * @return bool True when the version was saved.
      */
     public static function set_site_version( string $new_version ): bool {
-        // Remove the old option.
-        delete_option( self::OPTION_SITE_VERSION );
-        // Add the new option.
-        $is_saved = (bool) add_option( self::OPTION_SITE_VERSION, $new_version );
-        self::maybe_sync_version_file( array( 'site' => $new_version ) );
+        $is_saved = self::save_option( self::OPTION_SITE_VERSION, $new_version );
+
+        if ( $is_saved ) {
+            self::maybe_sync_version_file( array( 'site' => $new_version ) );
+        }
+
         return $is_saved;
     }
 
@@ -57,14 +58,18 @@ class Versions_Storage_Service {
      * @param int    $page_id      The post ID to update.
      * @param string $page_version The new page version.
      *
-     * @return void
+     * @return bool True when the version was saved.
      */
-    public static function set_page_version( int $page_id, string $page_version ): void {
+    public static function set_page_version( int $page_id, string $page_version ): bool {
         $versions                      = self::get_all_page_versions();
         $versions[ (string) $page_id ] = $page_version;
-        update_option( self::OPTION_PAGE_VERSIONS, $versions );
+        $is_saved                      = self::save_option( self::OPTION_PAGE_VERSIONS, $versions );
 
-        self::maybe_sync_version_file( array( 'pages' => array( (string) $page_id => $page_version ) ) );
+        if ( $is_saved ) {
+            self::maybe_sync_version_file( array( 'pages' => array( (string) $page_id => $page_version ) ) );
+        }
+
+        return $is_saved;
     }
 
     /**
@@ -97,6 +102,30 @@ class Versions_Storage_Service {
         }
 
         self::write_version_file( $data );
+    }
+
+    /**
+     * Save an option and check that it was stored.
+     *
+     * WordPress' update_option also returns false when the value didn't change, for example
+     * when another request just saved the same version. The cached options are dropped first,
+     * so the check reads the database.
+     *
+     * @param string       $option The option name.
+     * @param string|array $value  The value to save.
+     *
+     * @return bool True when the value is stored.
+     */
+    private static function save_option( string $option, $value ): bool {
+        if ( update_option( $option, $value ) ) {
+            return true;
+        }
+
+        foreach ( array( $option, 'alloptions', 'notoptions' ) as $key ) {
+            wp_cache_delete( $key, 'options' );
+        }
+
+        return get_option( $option ) === $value;
     }
 
     /**
