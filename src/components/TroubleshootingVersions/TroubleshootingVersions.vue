@@ -44,12 +44,14 @@ export default {
     statusClass() {
       if (this.versionIsOutdated) return 'status-indicator--error';
       if (this.versionIsDevelopmentVersion || this.versionIsEol) return 'status-indicator--warning';
+      if (this.versionIsUnknown) return 'status-indicator--unknown';
       return 'status-indicator--okay';
     },
     statusIcon() {
       if (this.versionIsOutdated) return 'exclamation';
       if (this.versionIsDevelopmentVersion) return 'info';
       if (this.versionIsEol) return 'triangle-exclamation';
+      if (this.versionIsUnknown) return 'question';
       return 'check';
     },
     versionIsDevelopmentVersion() {
@@ -66,10 +68,13 @@ export default {
       return eolDate < todayAtMidnight;
     },
     versionIsOutdated() {
-      // The latest plugin version is unknown when WordPress.org can't be reached.
-      if (!this.versionRequired) return false;
+      if (this.versionIsUnknown) return false;
       const versionSanitized = getSanitizedVersion(this.version);
       return !versionSatisfies(this.versionRequired, versionSanitized);
+    },
+    versionIsUnknown() {
+      // The latest plugin version is missing when WordPress.org can't be reached.
+      return !this.versionRequired;
     },
     versionTooltipContent() {
       switch (true) {
@@ -85,6 +90,8 @@ export default {
             eolDate: this.eolDateFormatted,
             label: this.label,
           });
+        case this.versionIsUnknown:
+          return this.$t('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_VERSION_IS_UNKNOWN', { label: this.label });
         default:
           return this.$t('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_VERSION_IS_UP_TO_DATE', { label: this.label });
       }
@@ -135,6 +142,10 @@ export default {
   &--okay {
     background: var.$green;
     box-shadow: 0 0 0 2.5px rgba(var.$green, 0.2);
+  }
+
+  &--unknown {
+    box-shadow: 0 0 0 2.5px rgba(var.$dark-grey, 0.2);
   }
 
   &--error {

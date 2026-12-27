@@ -3,7 +3,7 @@ import {
   faArrowsRotate, faCheck, faSpinner, faChevronLeft, faChevronRight,
   faChevronDown, faXmark, faStar, faArrowUpRightFromSquare,
   faCircleInfo, faCircleExclamation, faPaperPlane, faBug, faTriangleExclamation, faInfo, faExclamation, faArrowUp, faFlask,
-  faBell, faBolt, faCalendarDays, faGauge, faGear, faGift, faPalette, faShieldHalved, faSliders,
+  faBell, faBolt, faCalendarDays, faGauge, faGear, faGift, faPalette, faQuestion, faShieldHalved, faSliders,
 } from '@fortawesome/free-solid-svg-icons';
 
 export const icons = {
@@ -29,6 +29,7 @@ export const icons = {
   info: faInfo,
   palette: faPalette,
   'paper-plane': faPaperPlane,
+  question: faQuestion,
   refresh: faArrowsRotate,
   shield: faShieldHalved,
   sliders: faSliders,

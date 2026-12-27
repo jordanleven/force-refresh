@@ -107,9 +107,19 @@ describe('TroubleshootingVersions', () => {
   });
 
   describe('Latest version', () => {
-    it.each(['', null])('stays readable when the latest version is unknown (%p)', (versionRequired) => {
+    it.each(['', null, undefined])('shows a neutral state when the latest version is unknown (%p)', (versionRequired) => {
       const wrapper = getWrapper({ label: 'Force Refresh', version: '4.0.0', versionRequired });
-      expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--okay');
+      expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--unknown');
+      expect(wrapper.findComponent(Icon).props('name')).toBe('question');
+      expect(wrapper.find('[data-test="tooltip-content"]').text())
+        .toBe('ADMIN_TROUBLESHOOTING.TROUBLESHOOTING_VERSION_IS_UNKNOWN|label=Force Refresh');
+      expect(wrapper.text()).toContain('4.0.0');
+    });
+
+    it('still warns about a development version when the latest version is unknown', () => {
+      const wrapper = getWrapper({ label: 'Force Refresh', version: '4.0.1-beta.1', versionRequired: '' });
+      expect(wrapper.find('.status-indicator').classes()).toContain('status-indicator--warning');
+      expect(wrapper.find('[data-test="tooltip-content"]').text()).toContain('TROUBLESHOOTING_VERSION_IS_DEVELOPMENT_VERSION');
     });
 
     it('accepts an installed version newer than the remembered latest one', () => {

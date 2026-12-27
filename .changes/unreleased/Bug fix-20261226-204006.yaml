@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Troubleshooting no longer shows a green check next to the Force Refresh version when WordPress.org can't be reached. It now says that the latest version couldn't be checked.
+time: 2026-12-26T20:40:06.057342-05:00
