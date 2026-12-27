@@ -23,6 +23,7 @@ Force Refresh gives you a fast, reliable way to request or schedule browser refr
 - Refresh individual pages or posts when you need a more targeted update.
 - Choose refresh intervals from 30 seconds up to four hours.
 - Extend refresh permissions to any role with the "Invoke Force Refresh" capability.
+- Refresh from a deploy script or cron job with WP-CLI or the REST API.
 - Works with both parent and child themes.
 
 ## Feature Requests and Bug Reports
@@ -33,6 +34,17 @@ Force Refresh gives you a fast, reliable way to request or schedule browser refr
 ## Installation
 
 Upload Force Refresh to your site and activate it. When you're ready to request a refresh, go to "Tools", select "Force Refresh", and click "Force Refresh Site".
+
+## Command Line and REST API
+
+With [WP-CLI](https://wp-cli.org), run these commands from a deploy script or cron job:
+
+- `wp force-refresh site` refreshes the whole site.
+- `wp force-refresh page <id|url>` refreshes a single page or post.
+- `wp force-refresh schedule <time>` schedules a refresh of the whole site.
+- `wp force-refresh status` shows the last refresh and what's scheduled.
+
+If your host doesn't have WP-CLI, use the WordPress REST API with an application password. [Read the guide on GitHub](https://github.com/jordanleven/force-refresh/blob/master/docs/Command-Line-and-REST-API.md) for examples of both.
 
 ## Screenshots
 

@@ -1,0 +1,5 @@
+kind: Feature (minor)
+body: Refresh your site from the command line. New WP-CLI commands refresh the site or a single page, schedule a refresh and show the status, so a deploy script or cron job can do it for you.
+time: 2026-12-26T20:50:00.000000-05:00
+custom:
+    Icon: bolt

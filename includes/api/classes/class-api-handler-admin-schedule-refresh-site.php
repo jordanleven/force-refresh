@@ -335,25 +335,12 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
             );
         }
 
-        // Validate timestamp is in the future.
-        if ( $scheduled_refresh_time <= time() ) {
+        $scheduled = self::schedule_refresh( $scheduled_refresh_time );
+
+        if ( is_wp_error( $scheduled ) ) {
             return $this->return_api_response(
-                \WP_Http::BAD_REQUEST,
-                'Scheduled time must be in the future.',
-                array()
-            );
-        }
-
-        $uuid = wp_generate_uuid4();
-
-        // Attempt to schedule the event.
-        $scheduled = wp_schedule_single_event( $scheduled_refresh_time, self::ACTION_NAME_SCHEDULE_REFRESH_SITE, array( $uuid ) );
-
-        // Check if scheduling was successful.
-        if ( false === $scheduled ) {
-            return $this->return_api_response(
-                \WP_Http::INTERNAL_SERVER_ERROR,
-                'Failed to schedule refresh.',
+                $scheduled->get_error_data()['status'],
+                $scheduled->get_error_message(),
                 array()
             );
         }
@@ -363,9 +350,43 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
             'You\'ve successfully scheduled a site refresh.',
             array(
                 'scheduled_refresh_time' => $scheduled_refresh_time,
-                'id'                     => $uuid,
+                'id'                     => $scheduled,
             )
         );
+    }
+
+    /**
+     * Schedule a site refresh, alongside any that are already scheduled.
+     *
+     * @param int $timestamp The Unix timestamp to refresh at.
+     *
+     * @return string|\WP_Error The UUID for the scheduled refresh, or an error with an HTTP status.
+     */
+    public static function schedule_refresh( int $timestamp ) {
+        // Validate timestamp is in the future.
+        if ( $timestamp <= time() ) {
+            return new \WP_Error(
+                'force_refresh_schedule_in_past',
+                'Scheduled time must be in the future.',
+                array( 'status' => \WP_Http::BAD_REQUEST )
+            );
+        }
+
+        $uuid = wp_generate_uuid4();
+
+        // Attempt to schedule the event.
+        $scheduled = wp_schedule_single_event( $timestamp, self::ACTION_NAME_SCHEDULE_REFRESH_SITE, array( $uuid ) );
+
+        // Check if scheduling was successful.
+        if ( false === $scheduled ) {
+            return new \WP_Error(
+                'force_refresh_schedule_failed',
+                'Failed to schedule refresh.',
+                array( 'status' => \WP_Http::INTERNAL_SERVER_ERROR )
+            );
+        }
+
+        return $uuid;
     }
 
     /**

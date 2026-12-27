@@ -428,6 +428,39 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
         $response = ( new Api_Handler_Admin_Schedule_Refresh_Site() )->schedule_refresh_site( $request );
 
         $this->assertEquals( 201, $response->get_status() );
+        $this->assertSame( array( 'scheduled_refresh_time', 'id' ), array_keys( $response->get_data()['data'] ) );
+    }
+
+    /**
+     * Test that schedule_refresh_site rejects a time in the past without scheduling it.
+     */
+    public function testScheduleRefreshSiteReturns400ResponseForAPastTime() {
+        $initial_invocation_count = self::$mock_wp_schedule_single_event->get_invocation_count();
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'schedule_refresh_timestamp', '2007-06-29 18:00:00' );
+
+        $response = ( new Api_Handler_Admin_Schedule_Refresh_Site() )->schedule_refresh_site( $request );
+
+        $this->assertEquals( 400, $response->get_status() );
+        $this->assertEquals( 'Scheduled time must be in the future.', $response->get_data()['message'] );
+        $this->assertSame( $initial_invocation_count, self::$mock_wp_schedule_single_event->get_invocation_count() );
+    }
+
+    /**
+     * Test that schedule_refresh_site returns a 500 response when WordPress can't save the event.
+     */
+    public function testScheduleRefreshSiteReturns500ResponseWhenNotSaved() {
+        self::$mock_wp_schedule_single_event->set_return_value( false );
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'schedule_refresh_timestamp', '+1 day' );
+
+        $response = ( new Api_Handler_Admin_Schedule_Refresh_Site() )->schedule_refresh_site( $request );
+        self::$mock_wp_schedule_single_event->set_return_value( null );
+
+        $this->assertEquals( 500, $response->get_status() );
+        $this->assertEquals( 'Failed to schedule refresh.', $response->get_data()['message'] );
     }
 
     /**

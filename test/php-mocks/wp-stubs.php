@@ -10,6 +10,7 @@ require_once __DIR__ . '/wp-stub-wpdb.php';
 require_once __DIR__ . '/wp-stub-wp-rest-server.php';
 require_once __DIR__ . '/wp-stub-wp-rest-request.php';
 require_once __DIR__ . '/wp-stub-wp-rest-response.php';
+require_once __DIR__ . '/wp-stub-wp-cli.php';
 
 if ( ! defined( 'WP_FORCE_REFRESH_CAPABILITY' ) ) {
     define( 'WP_FORCE_REFRESH_CAPABILITY', 'manage_options' );
@@ -35,7 +36,32 @@ if ( ! class_exists( 'WP_Error' ) ) {
     /**
      * Stub for WP_Error.
      */
-    class WP_Error {}
+    class WP_Error {
+
+        private string $message;
+
+        /** @var mixed */
+        private $data;
+
+        public function __construct( $code = '', string $message = '', $data = '' ) {
+            $this->message = $message;
+            $this->data    = $data;
+        }
+
+        public function get_error_message(): string {
+            return $this->message;
+        }
+
+        public function get_error_data() {
+            return $this->data;
+        }
+    }
+}
+
+if ( ! function_exists( 'is_wp_error' ) ) {
+    function is_wp_error( $thing ): bool {
+        return $thing instanceof WP_Error;
+    }
 }
 
 if ( ! defined( 'ABSPATH' ) ) {

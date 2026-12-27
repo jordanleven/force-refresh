@@ -59,3 +59,7 @@ require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/actions/actions.php';
 // Include the API call functions.
 require_once __DIR__ . '/includes/api/api.php';
+// Register our WP-CLI commands.
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+    require_once __DIR__ . '/includes/cli/cli.php';
+}
