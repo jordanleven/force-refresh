@@ -7,6 +7,18 @@ export const STATIC_FILE_TIMEOUT_MS = 10 * 1000;
 
 const getCacheBustParam = (refreshInterval) => Math.floor(Date.now() / (refreshInterval * 1000));
 
+export const getStaticFileUrl = (versionFileUrl, refreshInterval) => (
+  `${versionFileUrl}?t=${getCacheBustParam(refreshInterval)}`
+);
+
+export const getRestUrl = (apiEndpoint, postId) => {
+  if (!postId) return apiEndpoint;
+
+  // With plain permalinks the endpoint is itself a query string (`?rest_route=`).
+  const separator = apiEndpoint.includes('?') ? '&' : '?';
+  return `${apiEndpoint}${separator}${new URLSearchParams({ postId })}`;
+};
+
 const toVersionShape = (site, pages, postId) => ({
   currentVersionSite: site ?? '0',
   ...(postId && { currentVersionPage: pages?.[postId] ?? '0' }),
@@ -61,7 +73,7 @@ const requestJson = async (url, fetchOptions) => {
  * @param     {Function}       request      Called with the combined `AbortSignal`
  * @return    {Promise<any>}                What the request resolves to
  */
-const withTimeout = async (timeoutMs, signal, request) => {
+export const withTimeout = async (timeoutMs, signal, request) => {
   const abortController = new AbortController();
   const abort = () => abortController.abort();
   const timeout = setTimeout(abort, timeoutMs);
@@ -76,7 +88,7 @@ const withTimeout = async (timeoutMs, signal, request) => {
 };
 
 const fetchStaticVersion = async (versionFileUrl, refreshInterval, postId, fetchOptions) => {
-  const url = `${versionFileUrl}?t=${getCacheBustParam(refreshInterval)}`;
+  const url = getStaticFileUrl(versionFileUrl, refreshInterval);
   const { body } = await withTimeout(
     STATIC_FILE_TIMEOUT_MS,
     fetchOptions.signal,
@@ -93,10 +105,7 @@ const fetchRestVersion = async (apiEndpoint, postId, fetchOptions) => {
   const message = postId ? ` and post ${postId}` : '';
   debug(`Requesting refresh data for site${message}.`);
 
-  // With plain permalinks the endpoint is itself a query string (`?rest_route=`).
-  const separator = apiEndpoint.includes('?') ? '&' : '?';
-  const url = postId ? `${apiEndpoint}${separator}${new URLSearchParams({ postId })}` : apiEndpoint;
-  const { body, ...failure } = await requestJson(url, fetchOptions);
+  const { body, ...failure } = await requestJson(getRestUrl(apiEndpoint, postId), fetchOptions);
 
   if (!body) return failure;
   if (!body.data) return checkFailed(FAILURE_KINDS.SERVER);

@@ -13,6 +13,7 @@ use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Refresh_Page;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Refresh_Site;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Debug_Email;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Schedule_Refresh_Site;
+use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Visitor_Check;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Whats_New;
 use JordanLeven\Plugins\ForceRefresh\Services\Cdn_Detection_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Debug_Storage_Service;
@@ -104,6 +105,7 @@ function get_admin_api_endpoints(): array {
         'cronStatus'          => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint_cron_status(),
         'scheduleRefreshSite' => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint(),
         'debugEmail'          => Api_Handler_Admin_Debug_Email::get_rest_endpoint(),
+        'visitorCheck'        => Api_Handler_Admin_Visitor_Check::get_rest_endpoint(),
         'whatsNew'            => Api_Handler_Admin_Whats_New::get_rest_endpoint(),
     );
 }

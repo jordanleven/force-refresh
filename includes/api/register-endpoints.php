@@ -37,6 +37,9 @@ function register_admin_endpoints(): void {
 
     $controller = new Api_Handler_Admin_Whats_New();
     $controller->register_routes();
+
+    $controller = new Api_Handler_Admin_Visitor_Check();
+    $controller->register_routes();
 }
 
 add_action( 'rest_api_init', __NAMESPACE__ . '\\register_admin_endpoints' );

@@ -13,6 +13,7 @@ use JordanLeven\Plugins\ForceRefresh\Services\Debug_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Feature_Flag_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Options_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Version_File_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Versions_Storage_Service;
 
 /**
  * Validate a refresh interval that came from a filter.
@@ -115,6 +116,22 @@ function get_client_localized_data(): array {
 }
 
 /**
+ * Build everything printed in the page for the client JS.
+ *
+ * The client doesn't use the site version. It dates the HTML, so the visitor check can spot an
+ * old cached page. It's added after the filter, since a changed value would make an up-to-date
+ * page look old.
+ *
+ * @return array
+ */
+function get_client_script_data(): array {
+    return array_merge(
+        get_client_localized_data(),
+        array( 'siteVersion' => Versions_Storage_Service::get_site_version() )
+    );
+}
+
+/**
  * Whether the current page should check for refreshes.
  *
  * @return bool
@@ -149,7 +166,7 @@ function enqueue_client_script(): void {
     wp_localize_script(
         'force-refresh-js',
         'forceRefreshLocalizedData',
-        get_client_localized_data()
+        get_client_script_data()
     );
     // Now that it's registered, enqueue the script.
     wp_enqueue_script( 'force-refresh-js' );

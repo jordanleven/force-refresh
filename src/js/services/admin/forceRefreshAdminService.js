@@ -58,6 +58,11 @@ export const markWhatsNewSeen = async () => {
   return apiClient.post(adminEndpoints.whatsNew);
 };
 
+export const getVisitorCheck = async () => {
+  debug('Requesting the stored version for the visitor check');
+  return apiClient.post(adminEndpoints.visitorCheck);
+};
+
 export const sendDebugEmail = async (data) => {
   debug('Sending debug email report');
   return apiClient.post(adminEndpoints.debugEmail, { supportTopicUrl: data?.supportTopicUrl });

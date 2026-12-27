@@ -168,6 +168,8 @@ Changes the data passed to the script that checks for refreshes.
 - **Return:** `array`. Anything other than an array is ignored. Keys you remove are put back, and so are the original `apiEndpoint`, `postId` and `refreshInterval` when yours can't be used.
 - **Since:** 4.1.0
 
+The Visitor Check on the Troubleshooting page can't follow another address. If you change `apiEndpoint` or `versionFileUrl`, it says that it can't tell what visitors get.
+
 This example only works if the CDN allows requests from your site (the `Access-Control-Allow-Origin` header) and treats each query string as a different file. Otherwise, every check fails there first and then uses the REST API.
 
 ```php

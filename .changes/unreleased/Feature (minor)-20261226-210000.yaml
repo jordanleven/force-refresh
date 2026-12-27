@@ -1,0 +1,5 @@
+kind: Feature (minor)
+body: Check what visitors receive from Troubleshooting. Choose Check now to see whether logged-out visitors get your site's current version, or whether a cache is serving an old version or an old copy of your homepage.
+time: 2026-12-26T21:00:00.000000-05:00
+custom:
+  Icon: gauge

@@ -6,6 +6,8 @@
       @toggled="toggleDebugMode"
     />
 
+    <TroubleshootingVisitorCheck />
+
     <div class="troubleshooting__content">
       <div class="troubleshooting__col-left">
         <div class="troubleshooting__card">
@@ -42,6 +44,7 @@ import { mapActions } from 'vuex';
 import TroubleshootingDebug from '@/components/TroubleshootingDebug/TroubleshootingDebug.vue';
 import TroubleshootingSettings from '@/components/TroubleshootingSettings/TroubleshootingSettings.vue';
 import TroubleshootingVersionsList from '@/components/TroubleshootingVersionsList/TroubleshootingVersionsList.vue';
+import TroubleshootingVisitorCheck from '@/components/TroubleshootingVisitorCheck/TroubleshootingVisitorCheck.vue';
 
 export default {
   name: 'AdminTroubleshooting',
@@ -49,6 +52,7 @@ export default {
     TroubleshootingDebug,
     TroubleshootingSettings,
     TroubleshootingVersionsList,
+    TroubleshootingVisitorCheck,
   },
   props: {
     isDebugActive: VueTypes.bool.isRequired,

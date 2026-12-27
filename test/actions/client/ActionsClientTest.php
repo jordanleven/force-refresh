@@ -19,6 +19,7 @@ require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-client.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-debug-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-feature-flag-service.php';
@@ -280,7 +281,7 @@ final class ActionsClientTest extends TestCase {
 
         enqueue_client_script();
         $this->assertSame( 1, $mock_add_script->get_invocation_count() );
-        $this->assertSame( get_client_localized_data(), $mock_localize->get_last_invocation_arguments()[2] );
+        $this->assertSame( get_client_script_data(), $mock_localize->get_last_invocation_arguments()[2] );
         $this->assertSame( 1, $mock_enqueue->get_invocation_count() );
 
         \add_filter( 'force_refresh/enqueue_client_script', fn () => false );
@@ -291,5 +292,17 @@ final class ActionsClientTest extends TestCase {
         $mock_add_script->disable();
         $mock_localize->disable();
         $mock_enqueue->disable();
+    }
+
+    /**
+     * Test that the HTML carries the site version, so an old cached page can be recognized.
+     */
+    public function testSiteVersionIsTheStoredVersion(): void {
+        self::$mock_get_option_services->set_return_value( 'abcd1234' );
+
+        $data = get_client_script_data();
+
+        $this->assertSame( 'abcd1234', $data['siteVersion'] );
+        $this->assertSame( 42, $data['postId'] );
     }
 }
