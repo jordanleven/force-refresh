@@ -7,9 +7,12 @@
 
 namespace JordanLeven\Plugins\ForceRefresh\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler-admin.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
@@ -23,6 +26,8 @@ require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-admin-o
  * Tests for Api_Handler_Admin_Options.
  */
 final class ApiHandlerAdminOptionsTest extends TestCase {
+
+    use Outdated_Version_File;
 
     /**
      * Mock for `update_option` in the services namespace.
@@ -108,6 +113,14 @@ final class ApiHandlerAdminOptionsTest extends TestCase {
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array() );
 
+    }
+
+    /**
+     * Use an uploads directory that is writable unless a test says otherwise.
+     *
+     * @return void
+     */
+    public function setUp(): void {
         self::$mock_wp_upload_dir->set_return_value(
             array(
                 'basedir' => sys_get_temp_dir(),
@@ -273,5 +286,77 @@ final class ApiHandlerAdminOptionsTest extends TestCase {
         $invocation_count_after = self::$mock_update_option->get_invocation_count();
         $this->assertEquals( 1, $invocation_count_after - $invocation_count_before );
         $this->assertEquals( 'force_refresh_refresh_interval', self::$mock_update_option->get_invocation_arguments( 0 )[0] );
+    }
+
+    /**
+     * Test that turning on the static file is refused when the file can't be written, and that
+     * nothing else is saved either. That includes a file that happens to be up to date.
+     */
+    #[DataProvider( 'provideSiteVersions' )]
+    public function testSaveOptionsRefusesAStaticFileThatCannotBeWritten( string $site_version ) {
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', $site_version );
+        self::$mock_wp_upload_dir->set_return_value( $this->create_outdated_version_file() );
+        $calls_before = self::$mock_update_option->get_invocation_count();
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'refresh_interval', '60' );
+        $request->set_param( 'use_static_file_polling', true );
+        $response = ( new Api_Handler_Admin_Options() )->save_options( $request );
+
+        $this->assertEquals( 500, $response->get_status() );
+        $this->assertSame( array( 'code' => 'static_file_not_updated' ), $response->get_data()['data'] );
+        $this->assertStringStartsWith( 'The options were not saved', $response->get_data()['message'] );
+        $this->assertSame( $calls_before, self::$mock_update_option->get_invocation_count() );
+    }
+
+    public static function provideSiteVersions(): array {
+        return array(
+            'outdated file' => array( 'new' ),
+            'current file'  => array( 'outdated' ),
+        );
+    }
+
+    /**
+     * Test that other options can still be changed when the static file was already on, with a warning.
+     */
+    public function testSaveOptionsSavesWhenTheStaticFileWasAlreadyOn() {
+        self::$mock_wp_upload_dir->set_return_value( $this->create_outdated_version_file() );
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        self::$mock_update_option->resetInvocationIndex();
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'refresh_interval', '60' );
+        $request->set_param( 'use_static_file_polling', true );
+        $response = ( new Api_Handler_Admin_Options() )->save_options( $request );
+
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', false );
+        $this->assertEquals( 201, $response->get_status() );
+        $this->assertSame( array( 'code' => 'static_file_not_updated' ), $response->get_data()['data'] );
+        $this->assertStringStartsWith( 'The options were saved, but', $response->get_data()['message'] );
+        $this->assertSame( array( 'force_refresh_refresh_interval', '60' ), self::$mock_update_option->get_invocation_arguments( 0 ) );
+    }
+
+    /**
+     * Test that a refresh saved just before the static file is turned on ends up in the file.
+     */
+    public function testSaveOptionsIncludesARefreshSavedWhileTurningOnTheStaticFile() {
+        $upload_dir = $this->create_outdated_version_file();
+        chmod( $upload_dir['basedir'] . '/force-refresh', 0755 );
+        self::$mock_wp_upload_dir->set_return_value( $upload_dir );
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'first' );
+        self::$mock_update_option->set_implementation(
+            function () {
+                self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'second' );
+                return true;
+            }
+        );
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'use_static_file_polling', true );
+        $response = ( new Api_Handler_Admin_Options() )->save_options( $request );
+        self::$mock_update_option->set_implementation( null );
+
+        $this->assertEquals( 201, $response->get_status() );
+        $this->assertSame( '{"site":"second"}', file_get_contents( $upload_dir['basedir'] . '/force-refresh/version.json' ) );
     }
 }

@@ -201,28 +201,16 @@ class Cli_Command {
             ? Refresh_Service::update_version_site( Refresh_Service::SOURCE_CLI )
             : Refresh_Service::update_version_page( $page_id, Refresh_Service::SOURCE_CLI );
 
-        if ( null === $version ) {
-            \WP_CLI::error( 'The refresh could not be saved, so browsers won\'t refresh. Please try again.' );
-        }
-
-        if ( ! Options_Storage_Service::get_use_static_file_polling() ) {
+        if ( ! is_wp_error( $version ) ) {
             return;
         }
 
-        // Browsers read the static file instead, which the command line user may not be able to write.
-        $file         = Version_File_Service::read();
-        $file_version = null === $page_id ? $file['site'] ?? null : $file['pages'][ $page_id ] ?? null;
-
-        // Code that runs after a refresh can request another one, so compare with the latest version.
-        $latest_version = null === $page_id
-            ? Versions_Storage_Service::get_site_version()
-            : Versions_Storage_Service::get_page_version( $page_id );
-
-        if ( $latest_version !== $file_version ) {
-            \WP_CLI::error(
-                'The static file could not be updated, so browsers won\'t refresh. Run this command as a user that can write to the uploads directory.'
-            );
-        }
+        // The command line user may not be able to write the file when the web server can.
+        \WP_CLI::error(
+            Version_File_Service::ERROR_NOT_UPDATED === $version->get_error_code()
+                ? 'The static file could not be updated, so browsers won\'t refresh. Run this command as a user that can write to the uploads directory.'
+                : $version->get_error_message()
+        );
     }
 
     /**

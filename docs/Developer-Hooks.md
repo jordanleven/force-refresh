@@ -23,14 +23,16 @@ Call these on the `plugins_loaded` action or later. If Force Refresh might not b
 
 Browsers don't reload right away. Each open page reloads the next time it checks, which depends on the refresh interval.
 
-When the update method is Static file, browsers read the version from a file in the uploads folder. Run your code as a user who can write to that folder, such as the web server's own user. If that file can't be written, browsers don't see the refresh. Don't rely on the return value or the `force_refresh/refreshed` action to tell you that.
+When the update method is Static file, browsers read the version from a file in the uploads folder. Run your code as a user who can write to that folder, such as the web server's own user. If the file can't be updated, browsers keep reading the old version. The refresh then fails: the functions return `false` and the `force_refresh/refreshed` action doesn't fire. The new version stays saved, so browsers get it when the file is next updated, for example by another refresh. The action doesn't fire for the earlier refresh then.
+
+If there is no file at all, browsers use the REST API instead, so the refresh does reach them.
 
 ### `force_refresh_site()`
 
 Refreshes the whole site for everyone currently viewing it.
 
 - **Parameters:** none
-- **Returns:** `bool`. `false` when the refresh could not be saved, otherwise `true`.
+- **Returns:** `bool`. `false` when the refresh could not be saved or browsers can't get it, otherwise `true`.
 - **Since:** 4.1.0
 
 ```php
@@ -51,10 +53,10 @@ Refreshes a single page or post for everyone currently viewing it.
 
 - **Parameters:**
   - `$post_id` (`int`): The ID of the page or post. Any post type works, including ones without the Force Refresh box.
-- **Returns:** `bool`. `false` when the refresh could not be saved, when there is no post with that ID, or when it's the page that lists your latest posts. Otherwise `true`. Use `force_refresh_site()` for the page that lists your latest posts.
+- **Returns:** `bool`. `false` when the refresh could not be saved or browsers can't get it, when there is no post with that ID, or when it's the page that lists your latest posts. Otherwise `true`. Use `force_refresh_site()` for the page that lists your latest posts.
 - **Since:** 4.1.0
 
-In two cases the refresh is saved, but no open page reloads:
+In two cases the function returns `true`, but no open page reloads:
 
 - **A page that another plugin shows as a list of posts,** such as the WooCommerce shop page. Browsers there check for the first post in the list instead, so use `force_refresh_site()`.
 - **A revision.** WordPress also runs `save_post` for revisions, so skip those with `wp_is_post_revision()` if you refresh from there.
@@ -76,7 +78,7 @@ add_action(
 
 ### `force_refresh/refreshed`
 
-Fires once after each refresh, when it has been saved. It doesn't fire when a refresh is only scheduled, or when saving fails.
+Fires once after each refresh, when browsers can get it. It doesn't fire when a refresh is only scheduled, when saving fails, or when the static file that browsers read can't be updated.
 
 - **Parameters:**
   - `$scope` (`string`): What was refreshed, `'site'` or `'page'`.

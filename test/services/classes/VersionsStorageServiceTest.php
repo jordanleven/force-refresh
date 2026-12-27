@@ -337,6 +337,19 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
+     * The update method can have changed since a long-running process cached it.
+     */
+    public function testPublishVersionsReadsTheUpdateMethodFromTheDatabase(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '' );
+        $GLOBALS['wp_cache_delete_calls'] = array();
+
+        $this->assertTrue( Versions_Storage_Service::publish_versions() );
+
+        $this->assertContains( array( 'force_refresh_use_static_file_polling', 'options' ), $GLOBALS['wp_cache_delete_calls'] );
+        $this->assertContains( array( 'alloptions', 'options' ), $GLOBALS['wp_cache_delete_calls'] );
+    }
+
+    /**
      * Updating the page version stores it in the single option.
      */
     public function testSetPageVersion() {
@@ -389,22 +402,19 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     // -------------------------------------------------------------------------
 
     /**
-     * Version file is NOT written when static file polling is disabled.
+     * Without static file polling, saved versions are available right away and no file is written.
      */
-    public function testSetSiteVersionDoesNotWriteFileWhenOptionIsOff(): void {
-        self::$mock_get_option->set_return_value( false );
-
-        Versions_Storage_Service::set_site_version( 'abc12345' );
-
+    public function testPublishVersionsWritesNoFileWhenOptionIsOff(): void {
+        $this->assertTrue( Versions_Storage_Service::publish_versions() );
         $this->assertFileDoesNotExist( $this->get_version_file_path() );
     }
 
     /**
-     * Saving a version writes everything that is saved to the file, so a refresh of the site or a page
+     * Publishing writes everything that is saved to the file, so a refresh of the site or a page
      * that couldn't be written earlier isn't lost.
      */
     #[DataProvider( 'provideSaves' )]
-    public function testSavingAVersionWritesAllVersions( callable $save, array $expected ): void {
+    public function testPublishVersionsWritesAllVersions( callable $save, array $expected ): void {
         $this->keep_saved_options(
             array(
                 'force_refresh_use_static_file_polling' => '1',
@@ -416,6 +426,7 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
 
         $save();
 
+        $this->assertTrue( Versions_Storage_Service::publish_versions() );
         $this->assertSame( $expected, $this->read_version_file() );
     }
 
@@ -430,17 +441,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
                 array( 'site' => 'site-saved', 'pages' => array( 7 => 'page-saved', 42 => 'new' ) ),
             ),
         );
-    }
-
-    /**
-     * Page-specific refresh does NOT write a file when the option is off.
-     */
-    public function testSetPageVersionDoesNotWriteFileWhenOptionIsOff(): void {
-        self::$mock_get_option->set_return_value( false );
-
-        Versions_Storage_Service::set_page_version( 42, 'pageversion' );
-
-        $this->assertFileDoesNotExist( $this->get_version_file_path() );
     }
 
     // -------------------------------------------------------------------------

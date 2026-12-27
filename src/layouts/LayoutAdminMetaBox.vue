@@ -5,7 +5,7 @@
         <AdminNotification
           v-if="notificationVisible"
           :message="notificationMessage"
-          :type="refreshStatus ? 'success' : 'error'"
+          :type="isRefreshed ? 'success' : 'error'"
           @notification-closed="hideNotification"
         />
       </transition>
@@ -25,6 +25,7 @@ import { decode } from 'html-entities';
 import VueTypes from 'vue-types';
 import { mapActions, mapGetters } from 'vuex';
 import AdminNotification from '@/components/AdminNotification/AdminNotification.vue';
+import { isStaticFileError, isSuccess } from '@/js/utilities/apiResponse.js';
 import { getRefreshIntervalUnitAndValue } from '@/js/utilities/getRefreshIntervalUnitAndValue.js';
 
 export default {
@@ -40,17 +41,20 @@ export default {
   data() {
     return {
       notificationVisible: false,
-      refreshStatus: null,
+      refreshResponse: null,
     };
   },
   computed: {
+    isRefreshed() {
+      return isSuccess(this.refreshResponse);
+    },
     notificationMessage() {
-      const [refreshIntervalValue, refreshIntervalUnit] = getRefreshIntervalUnitAndValue(this.refreshInterval);
-      return this.refreshStatus
-        ? this.$t('ADMIN_NOTIFICATIONS.PAGE_REFRESHED_SUCCESS', {
-          refreshIntervalUnit,
-          refreshIntervalValue,
-        })
+      if (this.isRefreshed) {
+        const [refreshIntervalValue, refreshIntervalUnit] = getRefreshIntervalUnitAndValue(this.refreshInterval);
+        return this.$t('ADMIN_NOTIFICATIONS.PAGE_REFRESHED_SUCCESS', { refreshIntervalUnit, refreshIntervalValue });
+      }
+      return isStaticFileError(this.refreshResponse)
+        ? this.$t('ADMIN_NOTIFICATIONS.REFRESH_STATIC_FILE_FAILURE')
         : this.$t('ADMIN_NOTIFICATIONS.PAGE_REFRESHED_FAILURE');
     },
     postNameDecoded() {
@@ -65,10 +69,8 @@ export default {
     async refreshPage() {
       const { postId } = this;
 
-      const response = await this.requestRefreshPost(postId);
-
+      this.refreshResponse = await this.requestRefreshPost(postId);
       this.notificationVisible = true;
-      this.refreshStatus = response?.code === 201;
     },
     ...mapActions(['requestRefreshPost']),
   },

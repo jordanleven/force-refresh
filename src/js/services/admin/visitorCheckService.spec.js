@@ -16,6 +16,7 @@ const stored = (overrides = {}) => ({
   data: {
     api_endpoint: API_URL,
     home_url: HOME_URL,
+    is_static_file_outdated: false,
     refresh_interval: 120,
     stored_version: 'new12345',
     use_static_file_polling: false,
@@ -319,6 +320,17 @@ describe('checkAsVisitor', () => {
     await jest.advanceTimersByTimeAsync(30 * 1000);
     await expect(check).resolves.toEqual({ hasFailed: true });
     jest.useRealTimers();
+  });
+
+  it.each([
+    [true, true, true],
+    [false, true, false],
+    [false, false, true],
+  ])('calls the static file outdated: %s, when WordPress says %s and then %s', async (expected, first, second) => {
+    getVisitorCheck
+      .mockResolvedValueOnce(stored({ is_static_file_outdated: first }))
+      .mockResolvedValueOnce(stored({ is_static_file_outdated: second }));
+    expect((await checkAsVisitor()).isStaticFileOutdated).toBe(expected);
   });
 
   it('does not compare with a version that changed during the check', async () => {

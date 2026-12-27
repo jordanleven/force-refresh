@@ -38,13 +38,7 @@ class Versions_Storage_Service {
      * @return bool True when the version was saved.
      */
     public static function set_site_version( string $new_version ): bool {
-        $is_saved = self::save_option( self::OPTION_SITE_VERSION, $new_version );
-
-        if ( $is_saved ) {
-            self::maybe_sync_version_file();
-        }
-
-        return $is_saved;
+        return self::save_option( self::OPTION_SITE_VERSION, $new_version );
     }
 
     /**
@@ -71,13 +65,8 @@ class Versions_Storage_Service {
 
         $versions                      = self::get_all_page_versions();
         $versions[ (string) $page_id ] = $page_version;
-        $is_saved                      = self::save_option( self::OPTION_PAGE_VERSIONS, $versions );
 
-        if ( $is_saved ) {
-            self::maybe_sync_version_file();
-        }
-
-        return $is_saved;
+        return self::save_option( self::OPTION_PAGE_VERSIONS, $versions );
     }
 
     /**
@@ -94,24 +83,67 @@ class Versions_Storage_Service {
     }
 
     /**
+     * Make the saved versions available to browsers.
+     *
+     * With static file polling, browsers only see a version once it's in the version file. They use
+     * the REST API when there is no usable file, but not when the file is outdated.
+     *
+     * @return bool False when browsers keep getting an outdated version.
+     */
+    public static function publish_versions(): bool {
+        // An admin may have changed the update method since a long-running process cached it.
+        self::clear_cached_options( array( Options_Storage_Service::OPTION_STATIC_FILE_POLLING ) );
+
+        return ! Options_Storage_Service::get_use_static_file_polling()
+            || self::sync_version_file()
+            || self::is_version_file_current()
+            || ! Version_File_Service::may_be_in_use();
+    }
+
+    /**
      * Write all saved versions to the version file, and check that they're in it.
      *
      * The file always gets every version, so a refresh that couldn't be written earlier is included
      * the next time. Another refresh can be saved while this one is written, so an outdated file is
      * written again.
      *
-     * @return bool True when the file has the versions that are saved now.
+     * @return bool True when the file was written and has the versions that are saved now.
      */
     public static function sync_version_file(): bool {
         for ( $attempt = 0; $attempt < self::VERSION_FILE_WRITE_ATTEMPTS; $attempt++ ) {
-            Version_File_Service::write( self::get_saved_versions() );
+            $is_written = Version_File_Service::write( self::get_saved_versions() );
 
-            if ( Version_File_Service::read() === self::get_saved_versions() ) {
+            if ( $is_written && self::is_version_file_current() ) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Whether the version file has the versions that are saved now.
+     *
+     * @return bool
+     */
+    private static function is_version_file_current(): bool {
+        return Version_File_Service::read() === self::get_saved_versions();
+    }
+
+    /**
+     * Whether browsers read a version file on the server that has another site version than the database.
+     *
+     * This only reads the file. When that isn't possible, it can't be known to be outdated.
+     *
+     * @return bool
+     */
+    public static function has_outdated_version_file(): bool {
+        if ( ! Options_Storage_Service::get_use_static_file_polling() ) {
+            return false;
+        }
+
+        $file = Version_File_Service::read();
+        return isset( $file['site'] ) && self::get_site_version() !== $file['site'];
     }
 
     /**
@@ -176,17 +208,6 @@ class Versions_Storage_Service {
     private static function get_all_page_versions(): array {
         $versions = get_option( self::OPTION_PAGE_VERSIONS, array() );
         return is_array( $versions ) ? $versions : array();
-    }
-
-    /**
-     * Update the version file when static file polling is enabled.
-     *
-     * @return void
-     */
-    private static function maybe_sync_version_file(): void {
-        if ( Options_Storage_Service::get_use_static_file_polling() ) {
-            self::sync_version_file();
-        }
     }
 
     /**

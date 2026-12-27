@@ -4,6 +4,7 @@ import {
   markWhatsNewSeen,
   requestSiteRefresh,
   scheduleRequestSiteRefresh,
+  updateForceRefreshOptions,
 } from '../services/admin/forceRefreshAdminService.js';
 import actions from './actions.js';
 
@@ -38,14 +39,14 @@ describe('Store Actions', () => {
 
   describe('requestRefreshSite', () => {
     it.each([
-      [true, 'accepts', { code: 201 }],
-      [false, 'rejects', { code: 403, message: 'Cookie check failed' }],
-      [false, 'does not answer', undefined],
-    ])('returns %s when the server %s the request', async (expected, _, response) => {
+      [1, 'accepts', { code: 201 }],
+      [0, 'rejects', { code: 403, message: 'Cookie check failed' }],
+      [0, 'does not answer', undefined],
+    ])('returns the response and commits %i times when the server %s the request', async (commits, _, response) => {
       requestSiteRefresh.mockResolvedValue(response);
       const commit = jest.fn();
-      await expect(actions.requestRefreshSite({ commit })).resolves.toBe(expected);
-      expect(commit).toHaveBeenCalledTimes(expected ? 1 : 0);
+      await expect(actions.requestRefreshSite({ commit })).resolves.toBe(response);
+      expect(commit).toHaveBeenCalledTimes(commits);
     });
 
     it('keeps the time the server recorded', async () => {
@@ -53,6 +54,18 @@ describe('Store Actions', () => {
       requestSiteRefresh.mockResolvedValue({ code: 201, data: { last_site_refresh: 1777862400 } });
       await actions.requestRefreshSite({ commit });
       expect(commit).toHaveBeenCalledWith('SET_LAST_SITE_REFRESH', 1777862400);
+    });
+  });
+
+  describe('updateForceRefreshSettings', () => {
+    it.each([
+      [3, { code: 201 }],
+      [0, { code: 500, data: { code: 'static_file_not_updated' } }],
+    ])('makes %i commits for the response %j', async (commits, response) => {
+      updateForceRefreshOptions.mockResolvedValue(response);
+      const commit = jest.fn();
+      await expect(actions.updateForceRefreshSettings({ commit }, {})).resolves.toBe(response);
+      expect(commit).toHaveBeenCalledTimes(commits);
     });
   });
 

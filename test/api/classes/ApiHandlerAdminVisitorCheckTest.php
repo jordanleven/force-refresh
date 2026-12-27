@@ -9,7 +9,10 @@ namespace JordanLeven\Plugins\ForceRefresh\Api;
 
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
+use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler-admin.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
@@ -24,6 +27,8 @@ require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-admin-v
  * Tests for Api_Handler_Admin_Visitor_Check.
  */
 final class ApiHandlerAdminVisitorCheckTest extends TestCase {
+
+    use Outdated_Version_File;
 
     const SERVICES_NAMESPACE = 'JordanLeven\\Plugins\\ForceRefresh\\Services';
 
@@ -54,7 +59,6 @@ final class ApiHandlerAdminVisitorCheckTest extends TestCase {
             ),
             'current_user_can'    => new Mocks\Mock_Current_User_Can( __NAMESPACE__ ),
         );
-        self::$mocks['wp_upload_dir']->set_return_value( array( 'baseurl' => 'https://example.com/uploads' ) );
         self::$mocks['get_current_blog_id']->set_return_value( 1 );
     }
 
@@ -66,6 +70,12 @@ final class ApiHandlerAdminVisitorCheckTest extends TestCase {
     }
 
     protected function setUp(): void {
+        self::$mocks['wp_upload_dir']->set_return_value(
+            array(
+                'basedir' => sys_get_temp_dir() . '/force-refresh-no-uploads',
+                'baseurl' => 'https://example.com/uploads',
+            )
+        );
         self::$options = array( 'force_refresh_current_site_version' => 'abcd1234' );
     }
 
@@ -95,6 +105,7 @@ final class ApiHandlerAdminVisitorCheckTest extends TestCase {
             array(
                 'api_endpoint'            => 'https://example.com/wp-json/force-refresh/v1/current-version',
                 'home_url'                => 'https://example.com/',
+                'is_static_file_outdated' => false,
                 'refresh_interval'        => 120,
                 'stored_version'          => 'abcd1234',
                 'use_static_file_polling' => false,
@@ -115,5 +126,36 @@ final class ApiHandlerAdminVisitorCheckTest extends TestCase {
         $response = ( new Api_Handler_Admin_Visitor_Check() )->get_visitor_check();
 
         $this->assertTrue( $response->get_data()['data']['use_static_file_polling'] );
+    }
+
+    /**
+     * Only a file that is in use, can be read and has another version than the database is outdated.
+     */
+    #[DataProvider( 'provideStaticFiles' )]
+    public function testReturnsWhetherTheStaticFileIsOutdated( bool $expected, bool $is_used, string $stored, ?string $contents ): void {
+        $upload_dir = $this->create_outdated_version_file();
+        self::$mocks['wp_upload_dir']->set_return_value( $upload_dir );
+        self::$options = array(
+            'force_refresh_current_site_version'    => $stored,
+            'force_refresh_use_static_file_polling' => $is_used,
+        );
+        if ( null !== $contents ) {
+            chmod( $upload_dir['basedir'] . '/force-refresh/version.json', 0644 );
+            file_put_contents( $upload_dir['basedir'] . '/force-refresh/version.json', $contents );
+        }
+
+        $response = ( new Api_Handler_Admin_Visitor_Check() )->get_visitor_check();
+
+        $this->assertSame( $expected, $response->get_data()['data']['is_static_file_outdated'] );
+    }
+
+    public static function provideStaticFiles(): array {
+        return array(
+            'outdated'       => array( true, true, 'new', null ),
+            'current'        => array( false, true, 'outdated', null ),
+            'not in use'     => array( false, false, 'new', null ),
+            'not readable'   => array( false, true, 'new', 'not JSON' ),
+            'without a site' => array( false, true, 'new', '{"pages":{"7":"x"}}' ),
+        );
     }
 }

@@ -531,7 +531,7 @@ describe('restores Settings after reload and keeps successful settings saves on 
   });
 
   it('keeps Settings selected after saving', async () => {
-    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue(true);
+    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue({ code: 201 });
     await wrapper.vm.updateOptions({
       showRefreshInMenuBar: true,
     });
@@ -539,7 +539,7 @@ describe('restores Settings after reload and keeps successful settings saves on 
   });
 
   it('keeps the Settings URL after saving', async () => {
-    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue(true);
+    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue({ code: 201 });
     await wrapper.vm.updateOptions({
       showRefreshInMenuBar: true,
     });
@@ -547,11 +547,62 @@ describe('restores Settings after reload and keeps successful settings saves on 
   });
 
   it('leaves the URL of a tab opened while saving alone', async () => {
-    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue(true);
+    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue({ code: 201 });
     const saving = wrapper.vm.updateOptions({ showRefreshInMenuBar: true });
     wrapper.vm.mainTabWasChanged('refresh');
     await saving;
     expect(window.location.hash).toBe('');
+  });
+});
+
+describe('the error when WordPress cannot update the static file', () => {
+  const call = async (method, response, options = {}) => {
+    const context = {
+      $t: (key) => key,
+      isMenuBarOutdated: false,
+      isRefreshing: false,
+      notificationMessageClear: jest.fn(),
+      notificationMessageSet: jest.fn(),
+      notificationMessageSetError: jest.fn(),
+      notificationMessageSetSuccess: jest.fn(),
+      requestRefreshSite: jest.fn().mockResolvedValue(response),
+      requestedRefreshCount: 0,
+      updateForceRefreshSettings: jest.fn().mockResolvedValue(response),
+    };
+    await LayoutAdminMain.methods[method].call(context, options);
+    return context;
+  };
+  const staticFileError = { code: 500, data: { code: 'static_file_not_updated' } };
+
+  it.each([
+    ['refreshSite', staticFileError, 'REFRESH_STATIC_FILE_FAILURE'],
+    ['refreshSite', { code: 500 }, 'SITE_REFRESHED_FAILURE'],
+    ['refreshSite', undefined, 'SITE_REFRESHED_FAILURE'],
+    ['updateOptions', staticFileError, 'SITE_SETTINGS_STATIC_FILE_FAILURE'],
+    ['updateOptions', { code: 500 }, 'SITE_SETTINGS_UPDATED_FAILURE'],
+  ])('%s with the response %j shows %s', async (method, response, message) => {
+    const context = await call(method, response);
+    expect(context.notificationMessageSetError.mock.calls).toEqual([[`ADMIN_NOTIFICATIONS.${message}`]]);
+    expect(context.requestedRefreshCount).toBe(0);
+  });
+
+  it('is a warning when the settings were saved', async () => {
+    const context = await call('updateOptions', { ...staticFileError, code: 201 });
+    expect(context.notificationMessageSet.mock.calls).toEqual([
+      ['ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_WARNING', 'warning'],
+    ]);
+    expect(context.notificationMessageSetSuccess).not.toHaveBeenCalled();
+  });
+
+  it('keeps a changed menu bar option for the next save, since the warning skips the reload', async () => {
+    const context = await call('updateOptions', { ...staticFileError, code: 201 }, { showRefreshInMenuBar: true });
+    expect(context.isMenuBarOutdated).toBe(true);
+  });
+
+  it('is not shown after a refresh that worked', async () => {
+    const context = await call('refreshSite', { code: 201 });
+    expect(context.notificationMessageSetError).not.toHaveBeenCalled();
+    expect(context.requestedRefreshCount).toBe(1);
   });
 });
 

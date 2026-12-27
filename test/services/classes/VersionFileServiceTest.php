@@ -8,6 +8,7 @@
 namespace JordanLeven\Plugins\ForceRefresh\Services;
 
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/class-mocked-service-test-case.php';
@@ -298,6 +299,74 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
         $this->assertFileDoesNotExist( $stale );
         $this->assertFileExists( $recent );
         $this->assertFileExists( $other );
+    }
+
+    // -------------------------------------------------------------------------
+    // may_be_in_use()
+    // -------------------------------------------------------------------------
+
+    /**
+     * Browsers use the REST API when there is no file, or when it isn't valid JSON.
+     */
+    public function testAMissingOrInvalidFileIsNotInUse(): void {
+        $this->assertFalse( Version_File_Service::may_be_in_use() );
+
+        $this->write_file_directly( array( 'site' => 'abc12345' ) );
+        $this->assertTrue( Version_File_Service::may_be_in_use() );
+
+        file_put_contents( self::get_expected_file_path(), '' );
+        $this->assertFalse( Version_File_Service::may_be_in_use() );
+    }
+
+    /**
+     * Browsers use the REST API when the file holds a value that JavaScript treats as false.
+     *
+     * @param string $contents The contents of the file.
+     */
+    #[DataProvider( 'provideFalsyContents' )]
+    public function testAFileWithAFalsyValueIsNotInUse( string $contents ): void {
+        mkdir( self::get_expected_dir_path(), 0755, true );
+        file_put_contents( self::get_expected_file_path(), $contents );
+
+        $this->assertFalse( Version_File_Service::may_be_in_use() );
+    }
+
+    /**
+     * Values that JavaScript treats as false.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function provideFalsyContents(): array {
+        return array(
+            'zero'         => array( '0' ),
+            'false'        => array( 'false' ),
+            'empty string' => array( '""' ),
+            'null'         => array( 'null' ),
+        );
+    }
+
+    /**
+     * Browsers read a file with any other value, even an empty object, so it's in use.
+     */
+    public function testAFileWithAnEmptyObjectIsInUse(): void {
+        mkdir( self::get_expected_dir_path(), 0755, true );
+        file_put_contents( self::get_expected_file_path(), '{}' );
+
+        $this->assertTrue( Version_File_Service::may_be_in_use() );
+    }
+
+    /**
+     * A file that this user can't see or read may still be read by browsers.
+     */
+    public function testAFileThatCannotBeSeenMayBeInUse(): void {
+        $this->write_file_directly( array( 'site' => 'abc12345' ) );
+
+        chmod( self::get_expected_file_path(), 0000 );
+        $this->assertTrue( Version_File_Service::may_be_in_use() );
+
+        chmod( self::get_expected_dir_path(), 0000 );
+        clearstatcache();
+        $this->assertTrue( Version_File_Service::may_be_in_use() );
     }
 
     // -------------------------------------------------------------------------

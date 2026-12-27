@@ -11,10 +11,12 @@ jest.mock('../js/services/admin/forceRefreshAdminService.js', () => ({
 
 describe('the notice after a page refresh', () => {
   it.each([
-    [201, 'success', 'ADMIN_NOTIFICATIONS.PAGE_REFRESHED_SUCCESS'],
-    [500, 'error', 'ADMIN_NOTIFICATIONS.PAGE_REFRESHED_FAILURE'],
-  ])('for a %i response is of type %s', async (code, type, message) => {
-    requestPostRefreshByPostID.mockResolvedValue({ code });
+    [{ code: 201 }, 'success', 'ADMIN_NOTIFICATIONS.PAGE_REFRESHED_SUCCESS'],
+    [{ code: 500 }, 'error', 'ADMIN_NOTIFICATIONS.PAGE_REFRESHED_FAILURE'],
+    [{ code: 500, data: { code: 'static_file_not_updated' } }, 'error', 'ADMIN_NOTIFICATIONS.REFRESH_STATIC_FILE_FAILURE'],
+    [undefined, 'error', 'ADMIN_NOTIFICATIONS.PAGE_REFRESHED_FAILURE'],
+  ])('for the response %j is of type %s', async (response, type, message) => {
+    requestPostRefreshByPostID.mockResolvedValue(response);
     const wrapper = shallowMount(LayoutAdminMetaBox, {
       global: buildVueTestGlobals({
         mocks: { $t: (key) => key },

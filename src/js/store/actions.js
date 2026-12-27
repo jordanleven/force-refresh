@@ -9,15 +9,7 @@ import {
   updateForceRefreshDebugMode,
   updateForceRefreshOptions,
 } from '@/js/services/admin/forceRefreshAdminService.js';
-
-/**
- * Function to check if the returned response code is a success.
- *
- * @var {int} The response.
- *
- * @return {bool} True if the returned response is a success.
- */
-const isSuccess = (response) => [200, 201, 202].includes(response?.code);
+import { isSuccess } from '@/js/utilities/apiResponse.js';
 
 export default {
   requestCronStatus: async ({ commit }) => {
@@ -40,13 +32,12 @@ export default {
   requestRefreshPost: (_, postId) => requestPostRefreshByPostID(postId),
   requestRefreshSite: async ({ commit }) => {
     const response = await requestSiteRefresh();
-    const success = isSuccess(response);
 
-    if (success) {
+    if (isSuccess(response)) {
       commit('SET_LAST_SITE_REFRESH', response.data?.last_site_refresh ?? null);
     }
 
-    return success;
+    return response;
   },
   requestScheduledRefresh: async ({ commit }, scheduledRefresh) => {
     const response = await scheduleRequestSiteRefresh(scheduledRefresh);
@@ -93,14 +84,12 @@ export default {
       useStaticFilePolling: updatedOptions?.useStaticFilePolling,
     });
 
-    const success = isSuccess(response);
-
-    if (success) {
+    if (isSuccess(response)) {
       commit('SET_REFRESH_INTERVAL', updatedOptions?.refreshInterval);
       commit('SET_SHOW_REFRESH_IN_MENU_BAR', updatedOptions?.showRefreshInMenuBar);
       commit('SET_USE_STATIC_FILE_POLLING', updatedOptions?.useStaticFilePolling);
     }
 
-    return success;
+    return response;
   },
 };

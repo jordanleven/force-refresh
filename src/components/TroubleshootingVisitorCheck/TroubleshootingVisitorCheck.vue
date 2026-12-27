@@ -41,7 +41,7 @@
           <p v-if="result.version?.isStaticFileUnreadable && result.version.version" class="visitor-check__text">
             {{ $t('VISITOR_CHECK.STATIC_FILE_FAILED') }}
           </p>
-          <p v-if="isStaticFileOld" class="visitor-check__text" data-test="visitor-check-static-file-old">
+          <p v-if="canClearByItself" class="visitor-check__text" data-test="visitor-check-static-file-old">
             {{ $t('VISITOR_CHECK.STATIC_FILE_OLD', { interval }) }}
           </p>
           <p class="visitor-check__text" data-test="visitor-check-time">
@@ -78,7 +78,7 @@ const TONE_ICONS = {
   warning: 'exclamation',
 };
 
-const ERROR_RESULTS = ['OLD', 'OLD_CACHED', 'ERROR_STATUS'];
+const ERROR_RESULTS = ['OLD', 'OLD_CACHED', 'OLD_STATIC_FILE', 'ERROR_STATUS'];
 
 const OLD_VERSION_CAUSES = { VERSION_RECEIVED: 'VISITORS_GET', VERSION_STORED: 'SITE_HAS' };
 
@@ -89,6 +89,7 @@ const CAUSES = {
   HOMEPAGE_OLD: { HOMEPAGE_VERSION: 'VISITORS_GET', VERSION_STORED: 'SITE_HAS' },
   OLD: OLD_VERSION_CAUSES,
   OLD_CACHED: OLD_VERSION_CAUSES,
+  OLD_STATIC_FILE: OLD_VERSION_CAUSES,
 };
 
 export default {
@@ -103,6 +104,10 @@ export default {
     };
   },
   computed: {
+    // Browsers ask for the file at a new address in each interval, so a cached copy can stop being used.
+    canClearByItself() {
+      return this.isStaticFileOld && !this.result.isStaticFileOutdated;
+    },
     causeLabels() {
       return CAUSES[this.resultKey] ?? {};
     },
@@ -119,7 +124,6 @@ export default {
     interval() {
       return getRefreshIntervalUnitAndValue(this.result.refreshInterval).join(' ');
     },
-    // Browsers ask for the file at a new address in each interval, so a cached copy can stop being used.
     isStaticFileOld() {
       const { outcome, updateMethod } = this.result?.version ?? {};
       return outcome === OUTCOMES.OLD && updateMethod === UPDATE_METHODS.STATIC_FILE;
@@ -132,6 +136,8 @@ export default {
       if (hasFailed) return 'FAILED';
       if (hasChanged) return 'CHANGED';
       if (hasOtherSource) return 'OTHER_SOURCE';
+      // Clearing a cache doesn't help when the file on the server is outdated too.
+      if (this.isStaticFileOld && this.result.isStaticFileOutdated) return 'OLD_STATIC_FILE';
       if (version.outcome === OUTCOMES.OLD && version.isServedByCache) return 'OLD_CACHED';
       if (version.outcome !== OUTCOMES.CURRENT) return version.outcome;
       return homepage.outcome === OUTCOMES.CURRENT ? 'CURRENT' : `HOMEPAGE_${homepage.outcome}`;

@@ -8,6 +8,7 @@
 namespace JordanLeven\Plugins\ForceRefresh\Cli;
 
 use JordanLeven\Plugins\ForceRefresh\Mocks\Mock_Function;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,6 +16,7 @@ if ( ! defined( 'WP_FORCE_REFRESH_EXCLUDE_FROM_POST_TYPES' ) ) {
     define( 'WP_FORCE_REFRESH_EXCLUDE_FROM_POST_TYPES', array( 'attachment' ) );
 }
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler-admin.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
@@ -31,6 +33,8 @@ require_once __DIR__ . '/../../../includes/cli/classes/class-cli-command.php';
  * Tests for the WP-CLI commands, with options kept in memory.
  */
 final class CliCommandTest extends TestCase {
+
+    use Outdated_Version_File;
 
     const NAMESPACE_API      = 'JordanLeven\\Plugins\\ForceRefresh\\Api';
     const NAMESPACE_SERVICES = 'JordanLeven\\Plugins\\ForceRefresh\\Services';
@@ -136,6 +140,8 @@ final class CliCommandTest extends TestCase {
     }
 
     protected function tearDown(): void {
+        $this->remove_outdated_version_file();
+
         if ( is_dir( self::$uploads_dir ) ) {
             array_map( 'unlink', glob( self::$uploads_dir . '/force-refresh/*' ) );
             rmdir( self::$uploads_dir . '/force-refresh' );
@@ -289,15 +295,16 @@ final class CliCommandTest extends TestCase {
     }
 
     /**
-     * A refresh that didn't reach the static file is an error, because browsers only read that file.
+     * A refresh that didn't reach the static file is an error, because browsers keep reading that file.
      */
     #[DataProvider( 'provideRefreshCommands' )]
     public function testARefreshMissingFromTheStaticFileFails( string $command, array $args ): void {
         self::$options['force_refresh_use_static_file_polling'] = true;
 
+        self::$uploads_dir = $this->create_outdated_version_file()['basedir'];
+
         $this->assert_command_fails(
-            // The file can't be written because its directory is missing, which PHP warns about.
-            fn () => @( new Cli_Command() )->$command( $args ), // phpcs:ignore WordPress.PHP.NoSilencedErrors
+            fn () => ( new Cli_Command() )->$command( $args ),
             'The static file could not be updated, so browsers won\'t refresh. Run this command as a user that can write to the uploads directory.'
         );
     }

@@ -287,6 +287,7 @@ const getStored = async () => {
   return {
     apiEndpoint: data.api_endpoint,
     homeUrl: data.home_url,
+    isStaticFileOutdated: data.is_static_file_outdated,
     refreshInterval: data.refresh_interval,
     usesStaticFile: data.use_static_file_polling,
     version: data.stored_version,
@@ -331,6 +332,8 @@ export const checkAsVisitor = async () => {
 
   return {
     homepage: toResult(homepage, stored.version),
+    // A refresh saves the version just before the file, so once isn't enough to call the file outdated.
+    isStaticFileOutdated: stored.isStaticFileOutdated && storedAfter.isStaticFileOutdated,
     refreshInterval,
     storedVersion: stored.version,
     version: toResult(version, stored.version),

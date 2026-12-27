@@ -9,7 +9,9 @@ namespace JordanLeven\Plugins\ForceRefresh\Api;
 
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler-admin.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
@@ -24,6 +26,8 @@ require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-admin-r
  * Tests for Api_Handler_Admin_Refresh_Site.
  */
 final class ApiHandlerAdminRefreshSiteTest extends TestCase {
+
+    use Outdated_Version_File;
 
     /**
      * Services namespace constant.
@@ -149,6 +153,7 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
      * @return void
      */
     public function setUp(): void {
+        self::$mock_get_option_services->clear_option_map();
         self::$mock_update_option_services->set_return_value( true );
     }
 
@@ -230,7 +235,26 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
         $response = ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
 
         $this->assertEquals( 500, $response->get_status() );
-        $this->assertSame( array(), $response->get_data()['data'] );
+        $this->assertSame( 'The refresh could not be saved, so browsers won\'t refresh. Please try again.', $response->get_data()['message'] );
+        $this->assertSame( array( 'code' => 'refresh_not_saved' ), $response->get_data()['data'] );
+    }
+
+    /**
+     * Test that refresh_site returns an error when browsers keep reading an outdated static file.
+     */
+    public function testRefreshSiteReturnsErrorWhenTheStaticFileIsOutdated() {
+        self::$mock_get_option_services->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        self::$mock_get_option_services->set_option_value( 'force_refresh_current_site_version', 'new' );
+        self::$mock_wp_upload_dir_services->set_return_value( $this->create_outdated_version_file() );
+
+        $response = ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
+
+        $this->assertEquals( 500, $response->get_status() );
+        $this->assertStringStartsWith(
+            'The refresh was saved, but browsers won\'t get it because the static file could not be updated.',
+            $response->get_data()['message']
+        );
+        $this->assertSame( array( 'code' => 'static_file_not_updated' ), $response->get_data()['data'] );
     }
 
     /**

@@ -18,10 +18,10 @@ use JordanLeven\Plugins\ForceRefresh\Services\Refresh_Service;
  *
  * @since 4.1.0
  *
- * @return bool False when the refresh could not be saved, otherwise true.
+ * @return bool False when the refresh could not be saved or browsers can't get it, otherwise true.
  */
 function force_refresh_site(): bool {
-    return null !== Refresh_Service::update_version_site( Refresh_Service::SOURCE_API );
+    return ! is_wp_error( Refresh_Service::update_version_site( Refresh_Service::SOURCE_API ) );
 }
 
 /**
@@ -34,8 +34,8 @@ function force_refresh_site(): bool {
  *
  * @param int $post_id The ID of the page or post, of any post type.
  *
- * @return bool False when the refresh could not be saved, when there is no post with that ID, or
- *              when it's the page that lists the latest posts. Otherwise true.
+ * @return bool False when the refresh could not be saved or browsers can't get it, when there is no
+ *              post with that ID, or when it's the page that lists the latest posts. Otherwise true.
  */
 function force_refresh_page( $post_id ): bool {
     // WordPress uses the current post for an empty ID, so check that there is one.
@@ -48,5 +48,5 @@ function force_refresh_page( $post_id ): bool {
         return false;
     }
 
-    return null !== Refresh_Service::update_version_page( (int) $post_id, Refresh_Service::SOURCE_API );
+    return ! is_wp_error( Refresh_Service::update_version_page( (int) $post_id, Refresh_Service::SOURCE_API ) );
 }

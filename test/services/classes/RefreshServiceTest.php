@@ -8,7 +8,9 @@
 namespace JordanLeven\Plugins\ForceRefresh\Services;
 
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/class-mocked-service-test-case.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
@@ -20,6 +22,8 @@ require_once __DIR__ . '/../../../includes/services/classes/class-refresh-servic
  * Tests for Refresh_Service.
  */
 final class RefreshServiceTest extends Mocked_Service_Test_Case {
+
+    use Outdated_Version_File;
 
     /** @var Mocks\Mock_Get_Option */
     private static $mock_get_option;
@@ -57,15 +61,15 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         self::$mock_wp_mkdir_p     = new Mocks\Mock_Wp_Mkdir_P( __NAMESPACE__ );
         self::$mock_wp_json_encode = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
 
+    }
+
+    public function setUp(): void {
         self::$mock_wp_upload_dir->set_return_value(
             array(
                 'basedir' => self::$temp_dir,
                 'baseurl' => 'http://example.com/wp-content/uploads',
             )
         );
-    }
-
-    public function setUp(): void {
         self::$mock_get_option->set_return_value( false );
         self::$mock_get_option->clear_option_map();
         self::$mock_update_option->resetInvocationIndex();
@@ -178,25 +182,25 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
-     * A site refresh that could not be saved returns null, and records no time or count.
+     * A site refresh that could not be saved returns an error, and records no time or count.
      */
-    public function testSiteRefreshThatFailsToSaveReturnsNull(): void {
+    public function testSiteRefreshThatFailsToSaveReturnsAnError(): void {
         self::$mock_update_option->set_return_value( false );
         $calls_before = self::$mock_update_option->get_invocation_count();
 
-        $this->assertNull( Refresh_Service::update_version_site() );
+        $this->assert_error( 'refresh_not_saved', Refresh_Service::update_version_site() );
         $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
         $this->assertSame( 'force_refresh_current_site_version', self::$mock_update_option->get_last_invocation_arguments()[0] );
     }
 
     /**
-     * A page refresh that could not be saved returns null, and isn't counted.
+     * A page refresh that could not be saved returns an error, and isn't counted.
      */
-    public function testPageRefreshThatFailsToSaveReturnsNull(): void {
+    public function testPageRefreshThatFailsToSaveReturnsAnError(): void {
         self::$mock_update_option->set_return_value( false );
         $calls_before = self::$mock_update_option->get_invocation_count();
 
-        $this->assertNull( Refresh_Service::update_version_page( 42 ) );
+        $this->assert_error( 'refresh_not_saved', Refresh_Service::update_version_page( 42 ) );
         $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
         $this->assertSame( 'force_refresh_page_versions', self::$mock_update_option->get_last_invocation_arguments()[0] );
     }
@@ -240,15 +244,64 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
-     * A refresh that could not be saved returns null and doesn't fire the public action.
+     * A refresh that could not be saved returns an error and doesn't fire the public action.
      */
     public function testRefreshThatFailsToSaveFiresNoAction(): void {
         $calls = self::record_refreshed_actions();
         self::$mock_update_option->set_return_value( false );
 
-        $this->assertNull( Refresh_Service::update_version_site() );
-        $this->assertNull( Refresh_Service::update_version_page( 42 ) );
+        $this->assert_error( 'refresh_not_saved', Refresh_Service::update_version_site() );
+        $this->assert_error( 'refresh_not_saved', Refresh_Service::update_version_page( 42 ) );
         $this->assertCount( 0, $calls );
+    }
+
+    /**
+     * A refresh that browsers can't get, because their static file stays outdated, returns an error.
+     * Only the new version is saved: no time, no count and no action.
+     */
+    public function testRefreshThatFailsToReachTheStaticFileIsNotRecorded(): void {
+        $calls = self::record_refreshed_actions();
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        self::$mock_get_option->set_option_value( 'force_refresh_current_site_version', 'new' );
+        self::$mock_wp_upload_dir->set_return_value( $this->create_outdated_version_file() );
+        $saves_before = self::$mock_update_option->get_invocation_count();
+
+        $this->assert_error( 'static_file_not_updated', Refresh_Service::update_version_site( Refresh_Service::SOURCE_SCHEDULE ) );
+        $this->assertSame( 'force_refresh_current_site_version', self::$mock_update_option->get_last_invocation_arguments()[0] );
+        $this->assert_error( 'static_file_not_updated', Refresh_Service::update_version_page( 42 ) );
+        $this->assertSame( 'force_refresh_page_versions', self::$mock_update_option->get_last_invocation_arguments()[0] );
+
+        $this->assertSame( $saves_before + 2, self::$mock_update_option->get_invocation_count() );
+        $this->assertCount( 0, $calls );
+    }
+
+    /**
+     * Without a static file, browsers use the REST API, so the refresh does reach them.
+     */
+    public function testRefreshSucceedsWhenThereIsNoStaticFile(): void {
+        $calls = self::record_refreshed_actions();
+        self::$mock_get_option->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        $upload_dir = $this->create_outdated_version_file();
+        self::$mock_wp_upload_dir->set_return_value( $upload_dir );
+        chmod( $upload_dir['basedir'] . '/force-refresh', 0755 );
+        unlink( $upload_dir['basedir'] . '/force-refresh/version.json' );
+        chmod( $upload_dir['basedir'] . '/force-refresh', 0555 );
+
+        $this->assertIsString( Refresh_Service::update_version_site() );
+        $this->assertCount( 1, $calls );
+    }
+
+    /**
+     * Assert that a refresh failed for this reason.
+     *
+     * @param string $code   The expected error code.
+     * @param mixed  $result What the refresh returned.
+     *
+     * @return void
+     */
+    private function assert_error( string $code, $result ): void {
+        $this->assertInstanceOf( \WP_Error::class, $result );
+        $this->assertSame( $code, $result->get_error_code() );
     }
 
     /**

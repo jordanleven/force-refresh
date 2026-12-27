@@ -119,6 +119,7 @@ import {
 import AdminScheduleRefresh from '@/components/AdminScheduleRefresh/AdminScheduleRefresh.vue';
 import AdminTroubleshooting from '@/components/AdminTroubleshooting/AdminTroubleshooting.vue';
 import { versionSatisfies, getSanitizedVersion, isDevelopmentVersion } from '@/js/admin/compare-versions.js';
+import { isStaticFileError, isSuccess } from '@/js/utilities/apiResponse.js';
 
 const LAST_REFRESH_RETRY_IN_MILLISECONDS = 5000;
 
@@ -141,6 +142,7 @@ export default {
   },
   data() {
     return {
+      isMenuBarOutdated: false,
       isRefreshing: false,
       mainActiveTab: ['#settings', '#troubleshooting'].includes(window.location.hash) ? 'settings' : 'refresh',
       notificationMessage: {},
@@ -296,11 +298,13 @@ export default {
       if (this.isRefreshing) return;
       this.isRefreshing = true;
       try {
-        const success = await this.requestRefreshSite();
-        if (success) {
+        const response = await this.requestRefreshSite();
+        if (isSuccess(response)) {
           // The refresh card confirms success inline, so only failures use the page notice.
           this.notificationMessageClear();
           this.requestedRefreshCount += 1;
+        } else if (isStaticFileError(response)) {
+          this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.REFRESH_STATIC_FILE_FAILURE'));
         } else {
           this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SITE_REFRESHED_FAILURE'));
         }
@@ -359,16 +363,25 @@ export default {
     },
     async updateOptions(updatedOptions) {
       const previousRefreshFromAdminBar = this.refreshFromAdminBar;
-      const success = await this.updateForceRefreshSettings(updatedOptions);
+      const response = await this.updateForceRefreshSettings(updatedOptions);
 
-      if (success) {
+      if (isSuccess(response) && updatedOptions.showRefreshInMenuBar !== previousRefreshFromAdminBar) {
+        this.isMenuBarOutdated = true;
+      }
+
+      if (isSuccess(response) && isStaticFileError(response)) {
+        // Reloading the page for the menu bar option would hide this, so that waits for the next save.
+        this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_WARNING'), 'warning');
+      } else if (isSuccess(response)) {
         // If we've updated the menu bar option, we need to manually reload the page in order
         // to have the menu item rerendered server side
-        if (updatedOptions.showRefreshInMenuBar !== previousRefreshFromAdminBar) {
+        if (this.isMenuBarOutdated) {
           window.location.search += '&optionsUpdated';
           return;
         }
         this.notificationMessageSetSuccess(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_UPDATED_SUCCESS'));
+      } else if (isStaticFileError(response)) {
+        this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_FAILURE'));
       } else {
         this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_UPDATED_FAILURE'));
       }

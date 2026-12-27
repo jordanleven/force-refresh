@@ -29,6 +29,7 @@ import VueTypes from 'vue-types';
 import { mapActions, mapGetters } from 'vuex';
 import AdminFooterNotification from '@/components/AdminFooterNotification/AdminFooterNotification.vue';
 import Icon from '@/components/Icon/Icon.vue';
+import { isStaticFileError, isSuccess } from '@/js/utilities/apiResponse.js';
 import { getRefreshIntervalUnitAndValue } from '@/js/utilities/getRefreshIntervalUnitAndValue.js';
 
 export default {
@@ -65,14 +66,16 @@ export default {
     },
     async refreshSite() {
       this.animateLogo();
-      const success = await this.requestRefreshSite();
+      const response = await this.requestRefreshSite();
 
-      if (success) {
+      if (isSuccess(response)) {
         const [refreshIntervalValue, refreshIntervalUnit] = getRefreshIntervalUnitAndValue(this.refreshInterval);
         this.notificationMessage = this.$t('ADMIN_NOTIFICATIONS.SITE_REFRESHED_SUCCESS', {
           refreshIntervalUnit,
           refreshIntervalValue,
         });
+      } else if (isStaticFileError(response)) {
+        this.notificationMessage = this.$t('ADMIN_NOTIFICATIONS.REFRESH_STATIC_FILE_FAILURE');
       } else {
         this.notificationMessage = this.$t('ADMIN_NOTIFICATIONS.SITE_REFRESHED_FAILURE');
       }

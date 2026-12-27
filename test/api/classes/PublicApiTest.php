@@ -10,7 +10,9 @@ namespace JordanLeven\Plugins\ForceRefresh\Api;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
+use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 
+require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
@@ -22,6 +24,8 @@ require_once __DIR__ . '/../../../includes/public-api.php';
  * Tests for force_refresh_site and force_refresh_page.
  */
 final class PublicApiTest extends TestCase {
+
+    use Outdated_Version_File;
 
     /**
      * Services namespace constant.
@@ -53,6 +57,7 @@ final class PublicApiTest extends TestCase {
             'update_option' => new Mocks\Mock_Update_Option( self::SERVICES_NAMESPACE ),
             'current_time'  => new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE ),
             'wp_hash'       => new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE ),
+            'wp_upload_dir' => new Mocks\Mock_Wp_Upload_Dir( self::SERVICES_NAMESPACE ),
         );
         $this->mocks['get_option']->set_return_value( false );
         $this->mocks['update_option']->set_return_value( true );
@@ -118,6 +123,19 @@ final class PublicApiTest extends TestCase {
      */
     public function testReturnFalseWhenNotSaved(): void {
         $this->mocks['update_option']->set_return_value( false );
+
+        $this->assertFalse( \force_refresh_site() );
+        $this->assertFalse( \force_refresh_page( 42 ) );
+        $this->assertSame( array(), $this->actions );
+    }
+
+    /**
+     * Test that both functions return false when browsers keep reading an outdated static file.
+     */
+    public function testReturnFalseWhenTheStaticFileIsOutdated(): void {
+        $this->mocks['get_option']->set_option_value( 'force_refresh_use_static_file_polling', '1' );
+        $this->mocks['get_option']->set_option_value( 'force_refresh_current_site_version', 'new' );
+        $this->mocks['wp_upload_dir']->set_return_value( $this->create_outdated_version_file() );
 
         $this->assertFalse( \force_refresh_site() );
         $this->assertFalse( \force_refresh_page( 42 ) );

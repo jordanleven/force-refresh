@@ -55,10 +55,11 @@ class Api_Handler_Admin_Refresh_Site extends Api_Handler_Admin implements Api_Ha
     public function refresh_site(): \WP_REST_Response {
         $site_version = Refresh_Service::update_version_site( Refresh_Service::SOURCE_BUTTON );
 
-        if ( null === $site_version ) {
+        if ( is_wp_error( $site_version ) ) {
             return $this->return_api_response(
                 \WP_Http::INTERNAL_SERVER_ERROR,
-                'Failed to refresh the site.'
+                $site_version->get_error_message(),
+                array( 'code' => $site_version->get_error_code() )
             );
         }
 

@@ -34,14 +34,22 @@ if ( ! class_exists( 'WP_Error' ) ) {
      */
     class WP_Error {
 
+        /** @var string|int */
+        private $code;
+
         private string $message;
 
         /** @var mixed */
         private $data;
 
         public function __construct( $code = '', string $message = '', $data = '' ) {
+            $this->code    = $code;
             $this->message = $message;
             $this->data    = $data;
+        }
+
+        public function get_error_code() {
+            return $this->code;
         }
 
         public function get_error_message(): string {

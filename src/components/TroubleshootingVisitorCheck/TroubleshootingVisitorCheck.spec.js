@@ -169,6 +169,46 @@ describe('TroubleshootingVisitorCheck', () => {
     if (expected) expect(note.text()).toBe('VISITOR_CHECK.STATIC_FILE_OLD|interval=2 minutes');
   });
 
+  it.each([
+    ['OLD_STATIC_FILE', UPDATE_METHODS.STATIC_FILE, true, false],
+    ['OLD_STATIC_FILE', UPDATE_METHODS.STATIC_FILE, true, true],
+    ['OLD_CACHED', UPDATE_METHODS.STATIC_FILE, false, true],
+    ['OLD_CACHED', UPDATE_METHODS.WORDPRESS_API, true, true],
+  ])('explains %s for %s, with an outdated file: %s, from a cache: %s', async (
+    key,
+    updateMethod,
+    isStaticFileOutdated,
+    isServedByCache,
+  ) => {
+    const wrapper = await runCheck({
+      ...buildResult({ version: { isServedByCache, outcome: OUTCOMES.OLD, updateMethod } }),
+      isStaticFileOutdated,
+    });
+    expect(getResultText(wrapper)).toBe(`VISITOR_CHECK.RESULT_${key}`);
+    expect(wrapper.find('.visitor-check__indicator--error').exists()).toBe(true);
+    expect(en.VISITOR_CHECK[`RESULT_${key}_DETAIL`]).toBeTruthy();
+    expect(wrapper.find('[data-test="visitor-check-static-file-old"]').exists())
+      .toBe(key === 'OLD_CACHED' && updateMethod === UPDATE_METHODS.STATIC_FILE);
+  });
+
+  it('shows both versions for an outdated static file and keeps the rest in technical details', async () => {
+    const wrapper = await runCheck({
+      ...buildResult({
+        version: { outcome: OUTCOMES.OLD, updateMethod: UPDATE_METHODS.STATIC_FILE, version: 'old12345' },
+      }),
+      isStaticFileOutdated: true,
+    });
+    expect(getRows(wrapper, 'causes')).toEqual({ SITE_HAS: 'new12345', VISITORS_GET: 'old12345' });
+    expect(wrapper.find('[data-test="visitor-check-details"]').element.open).toBe(false);
+    expect(getRows(wrapper, 'details')).toEqual({
+      DURATION: 'VISITOR_CHECK.VALUE_DURATION|milliseconds=42',
+      HOMEPAGE_STATUS: '200',
+      HOMEPAGE_VERSION: 'new12345',
+      STATUS: '200',
+      UPDATE_METHOD: 'ADMIN_SETTINGS.OPTION_UPDATE_METHOD_STATIC_FILE',
+    });
+  });
+
   it('does not say the version came from the WordPress API when that failed too', async () => {
     const wrapper = await runCheck(buildResult({
       version: { isStaticFileUnreadable: true, outcome: OUTCOMES.NO_ANSWER, version: null },

@@ -64,6 +64,7 @@ class Api_Handler_Admin_Visitor_Check extends Api_Handler_Admin implements Api_H
             array(
                 'api_endpoint'            => Api_Handler_Client::get_rest_endpoint(),
                 'home_url'                => home_url( '/' ),
+                'is_static_file_outdated' => Versions_Storage_Service::has_outdated_version_file(),
                 'refresh_interval'        => Options_Storage_Service::get_refresh_interval(),
                 'stored_version'          => Versions_Storage_Service::get_site_version(),
                 'use_static_file_polling' => Options_Storage_Service::get_use_static_file_polling(),

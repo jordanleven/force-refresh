@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where a refresh still showed a success message when the update method was Static file and that file couldn't be updated, so your visitors didn't get the refresh. You now see an error that says what to do, and you're also told if the file can't be written when you turn on Static file.
+time: 2026-12-26T23:55:00.000000-05:00

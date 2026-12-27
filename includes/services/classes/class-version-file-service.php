@@ -20,6 +20,11 @@ class Version_File_Service {
     const DIR_NAME  = 'force-refresh';
 
     /**
+     * The error code when the file could not be updated. The admin scripts check for it.
+     */
+    const ERROR_NOT_UPDATED = 'static_file_not_updated';
+
+    /**
      * How old a temporary file must be, in seconds, before it's treated as left behind by a write that stopped.
      */
     const STALE_TEMPORARY_FILE_AGE = MINUTE_IN_SECONDS;
@@ -42,6 +47,37 @@ class Version_File_Service {
         $decoded = json_decode( (string) $filesystem->get_contents( self::get_file_path() ), true );
 
         return is_array( $decoded ) ? $decoded : array();
+    }
+
+    /**
+     * Whether browsers may be reading a version file. Without a usable one, they use the REST API.
+     *
+     * @return bool False only when there certainly is no usable file.
+     */
+    public static function may_be_in_use(): bool {
+        $filesystem = self::get_filesystem();
+        $contents   = $filesystem->get_contents( self::get_file_path() );
+
+        if ( false !== $contents ) {
+            $decoded = json_decode( $contents );
+
+            // Browsers use the REST API when the file isn't valid JSON, or holds a value JavaScript treats as false.
+            return JSON_ERROR_NONE === json_last_error()
+                && ! in_array( $decoded, array( null, false, 0, 0.0, '' ), true );
+        }
+
+        if ( $filesystem->exists( self::get_file_path() ) ) {
+            return true;
+        }
+
+        // A file also seems missing when this user isn't allowed to look in its directory.
+        $dir = self::get_upload_dir();
+        while ( ! $filesystem->is_dir( $dir ) && dirname( $dir ) !== $dir ) {
+            $dir = dirname( $dir );
+        }
+
+        // On Windows, PHP never calls a directory executable, so this would always be true.
+        return 'Windows' !== PHP_OS_FAMILY && ! is_executable( $dir );
     }
 
     /**
