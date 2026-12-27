@@ -7,6 +7,8 @@ jest.mock('@/js/services/admin/forceRefreshAdminService.js', () => ({
 
 const HOME_URL = `${window.location.origin}/`;
 const API_URL = 'https://example.com/wp-json/force-refresh/v1/current-version';
+// What the plugin's own endpoint sends.
+const NO_STORE = 'no-cache, must-revalidate, max-age=0, no-store, private';
 const FILE_URL = 'https://example.com/uploads/version.json';
 
 const stored = (overrides = {}) => ({
@@ -148,6 +150,7 @@ describe('checkAsVisitor', () => {
     ['X-Cache', 'TCP_MISS', 'TCP_MISS', false],
     ['Cache-Status', 'ExampleCDN; hit; ttl=30', 'hit', true],
     ['Cache-Status', 'ExampleCDN; fwd=stale; fwd-status=200', 'stale', false],
+    ['Cache-Control', NO_STORE, NO_STORE, false],
   ])('reads %s: %s', async (name, header, value, isServedByCache) => {
     mockAnswers({ api: api('old12345', { headers: { [name]: header } }) });
     expect((await checkAsVisitor()).version).toMatchObject({ cacheHeaders: [{ name, value }], isServedByCache });

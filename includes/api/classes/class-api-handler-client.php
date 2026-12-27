@@ -64,11 +64,18 @@ class Api_Handler_Client extends Api_Handler {
             $response['currentVersionPage'] = $this->get_current_version_post( $post_id );
         }
 
-        return $this->return_api_response(
+        $api_response = $this->return_api_response(
             \WP_Http::OK,
             'The current site version has been successfully retrieved.',
             $response,
         );
+
+        // A stored answer would hide the next refresh. WordPress only sends these headers to logged-in
+        // users, and wp_get_nocache_headers() has no `no-store` in the oldest versions we support.
+        $api_response->header( 'Cache-Control', 'no-cache, must-revalidate, max-age=0, no-store, private' );
+        $api_response->header( 'Expires', 'Wed, 11 Jan 1984 05:00:00 GMT' );
+
+        return $api_response;
     }
 
     /**

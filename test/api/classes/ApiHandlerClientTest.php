@@ -175,6 +175,19 @@ final class ApiHandlerClientTest extends TestCase {
     }
 
     /**
+     * Test that get_version tells browsers and caches not to store the answer.
+     */
+    public function testGetVersionTellsCachesNotToStoreTheAnswer() {
+        self::$mock_get_option->set_return_value( 'v1' );
+
+        $headers = ( new Api_Handler_Client() )->get_version( new \WP_REST_Request() )->get_headers();
+
+        $this->assertStringContainsString( 'no-store', $headers['Cache-Control'] );
+        $this->assertStringContainsString( 'private', $headers['Cache-Control'] );
+        $this->assertStringContainsString( '1984', $headers['Expires'] );
+    }
+
+    /**
      * Test that get_rest_endpoint calls get_rest_url with the correct path.
      */
     public function testGetRestEndpointCallsGetRestUrlWithCorrectPath() {
