@@ -82,7 +82,7 @@ Fires once after each refresh, when browsers can get it. It doesn't fire when a 
 
 - **Parameters:**
   - `$scope` (`string`): What was refreshed, `'site'` or `'page'`.
-  - `$post_id` (`int`): The refreshed post ID, or `0` when the whole site was refreshed. A REST request can send any ID, so check that the post exists before you use it.
+  - `$post_id` (`int`): The refreshed post ID, or `0` when the whole site was refreshed.
   - `$source` (`string`): What requested the refresh:
     - `'button'`: a Force Refresh button in the WordPress admin, or a REST request to refresh the site or a page.
     - `'schedule'`: a scheduled refresh, when it runs. This includes refreshes scheduled with WP-CLI or the REST API.

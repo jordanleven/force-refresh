@@ -32,6 +32,13 @@ class Api_Handler_Admin_Refresh_Page extends Api_Handler_Admin implements Api_Ha
     const ENDPOINT_VERSION = 1;
 
     /**
+     * The error code for a request without the ID of an existing post.
+     *
+     * @var string
+     */
+    const ERROR_INVALID_POST_ID = 'invalid_post_id';
+
+    /**
      * Method for registering the endpoints for this class.
      *
      * @return void
@@ -56,8 +63,18 @@ class Api_Handler_Admin_Refresh_Page extends Api_Handler_Admin implements Api_Ha
      * @return \WP_REST_Response
      */
     public function refresh_page( \WP_REST_Request $request ): \WP_REST_Response {
-        $page_id      = $request->get_param( 'postId' ) ?? null;
-        $page_version = Refresh_Service::update_version_page( $page_id, Refresh_Service::SOURCE_BUTTON );
+        $page_id       = $request->get_param( 'postId' );
+        $error_message = $this->get_page_id_error( $page_id );
+
+        if ( $error_message ) {
+            return $this->return_api_response(
+                \WP_Http::BAD_REQUEST,
+                $error_message,
+                array( 'code' => self::ERROR_INVALID_POST_ID )
+            );
+        }
+
+        $page_version = Refresh_Service::update_version_page( (int) $page_id, Refresh_Service::SOURCE_BUTTON );
 
         if ( is_wp_error( $page_version ) ) {
             return $this->return_api_response(
@@ -76,6 +93,31 @@ class Api_Handler_Admin_Refresh_Page extends Api_Handler_Admin implements Api_Ha
                 'refresh_interval' => Options_Storage_Service::get_refresh_interval(),
             )
         );
+    }
+
+    /**
+     * Method for checking the post ID in a request.
+     *
+     * @param mixed $page_id The ID in the request. IDs in form data are text.
+     *
+     * @return string|null What is wrong with the ID, or null when the post exists.
+     */
+    private function get_page_id_error( $page_id ): ?string {
+        if ( null === $page_id || '' === $page_id ) {
+            return 'The postId is missing. Send the ID of the page or post to refresh.';
+        }
+
+        // The loose comparison finds fractions, since both sides are numbers.
+        // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual
+        if ( ! is_numeric( $page_id ) || (int) $page_id != $page_id || (int) $page_id < 1 ) {
+            return 'The postId isn\'t valid. Send the ID of the page or post as a whole number, such as 42.';
+        }
+
+        if ( ! get_post( (int) $page_id ) ) {
+            return sprintf( 'No page or post has the ID %d.', $page_id );
+        }
+
+        return null;
     }
 
     /**

@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where a REST API request to refresh a page without a valid post ID failed with a server error. The error now says what is wrong with the ID, also when no page or post has it.
+time: 2026-12-28T20:50:00.000000-05:00

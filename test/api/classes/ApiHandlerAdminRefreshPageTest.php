@@ -7,6 +7,7 @@
 
 namespace JordanLeven\Plugins\ForceRefresh\Api;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
 use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
@@ -21,6 +22,7 @@ require_once __DIR__ . '/../../../includes/services/classes/class-options-storag
 require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-refresh-service.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-admin-refresh-page.php';
 
 /**
@@ -141,11 +143,12 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     }
 
     /**
-     * Let saving succeed unless a test says otherwise.
+     * Let saving succeed and the posts exist unless a test says otherwise.
      *
      * @return void
      */
     public function setUp(): void {
+        $GLOBALS['wp_stub_post_ids'] = array( 1, 42, 99 );
         self::$mock_get_option_services->clear_option_map();
         self::$mock_update_option_services->set_return_value( true );
     }
@@ -156,6 +159,7 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
      * @return void
      */
     public static function tearDownAfterClass(): void {
+        unset( $GLOBALS['wp_stub_post_ids'] );
         self::$mock_status_header->disable();
         self::$mock_wp_json_encode->disable();
         self::$mock_update_option_services->disable();
@@ -231,6 +235,76 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
         $this->assertEquals( $post_id, $data['data']['page_id'] );
         $this->assertMatchesRegularExpression( '/^[0-9a-f]{8}$/', $data['data']['new_page_version'] );
         $this->assertEquals( $refresh_interval, $data['data']['refresh_interval'] );
+    }
+
+    /**
+     * Test that an ID from a form request, which is always text, works too.
+     */
+    public function testRefreshPageAcceptsAnIdAsText() {
+        $request = new \WP_REST_Request();
+        $request->set_param( 'postId', '42' );
+
+        $response = ( new Api_Handler_Admin_Refresh_Page() )->refresh_page( $request );
+
+        $this->assertSame( 201, $response->get_status() );
+        $this->assertSame( '42', $response->get_data()['data']['page_id'] );
+    }
+
+    /**
+     * IDs that can't be refreshed, with the message for each.
+     *
+     * @return array
+     */
+    public static function get_invalid_ids(): array {
+        $missing = 'The postId is missing. Send the ID of the page or post to refresh.';
+        $invalid = 'The postId isn\'t valid. Send the ID of the page or post as a whole number, such as 42.';
+
+        return array(
+            'missing'          => array( null, $missing ),
+            'empty'            => array( '', $missing ),
+            'text'             => array( 'home', $invalid ),
+            'number and text'  => array( '42abc', $invalid ),
+            'fraction'         => array( '42.5', $invalid ),
+            'true'             => array( true, $invalid ),
+            'list'             => array( array( 42 ), $invalid ),
+            'zero'             => array( 0, $invalid ),
+            'zero as text'     => array( '0', $invalid ),
+            'negative'         => array( -42, $invalid ),
+            'too large'        => array( '1e30', $invalid ),
+            'no post'          => array( 7, 'No page or post has the ID 7.' ),
+            'no post, as text' => array( '7', 'No page or post has the ID 7.' ),
+        );
+    }
+
+    /**
+     * Test that refresh_page says what is wrong with an ID, and saves nothing.
+     *
+     * @param mixed  $post_id The ID in the request.
+     * @param string $message The expected message.
+     */
+    #[DataProvider( 'get_invalid_ids' )]
+    public function testRefreshPageRejectsAnInvalidId( $post_id, string $message ) {
+        $saved = 0;
+        self::$mock_update_option_services->set_implementation(
+            function () use ( &$saved ) {
+                ++$saved;
+                return true;
+            }
+        );
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'postId', $post_id );
+
+        try {
+            $response = ( new Api_Handler_Admin_Refresh_Page() )->refresh_page( $request );
+        } finally {
+            self::$mock_update_option_services->set_implementation( null );
+        }
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertSame( $message, $response->get_data()['message'] );
+        $this->assertSame( array( 'code' => 'invalid_post_id' ), $response->get_data()['data'] );
+        $this->assertSame( 0, $saved );
     }
 
     /**

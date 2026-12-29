@@ -87,7 +87,7 @@ curl --fail --user "$WP_USER:$WP_APP_PASSWORD" --request POST \
 - A request returns a 403 error when the user doesn't have the `invoke_force_refresh` capability. Force Refresh gives it to administrators once, on the first request after you install or update it. If you take it away from them after that, they only get it back when you deactivate and activate the plugin, or run `wp cap add administrator invoke_force_refresh`. On a multisite network, use the command with `--url=<site>`.
 - `--fail` makes `curl` exit with an error when the request fails, such as for a wrong password, a refresh that could not be saved, or a refresh that browsers can't get because the static file could not be updated.
 - If the static file could not be updated, the refresh is saved but browsers keep reading the old version. Make the `force-refresh` folder in your uploads folder writable for the web server, then refresh again. Changing the update method to WordPress API only helps pages that are opened after that.
-- Unlike the command, the page request doesn't check that the page exists or is published.
+- The page request returns a 400 error when `postId` is missing, isn't a whole number above 0, or isn't the ID of an existing page or post. Unlike the command, it doesn't check that the page is published, or that it isn't the page that lists your latest posts.
 - On a site with plain permalinks, use `https://example.com/?rest_route=/force-refresh/v1/site-version`.
 
 ## What you can rely on
