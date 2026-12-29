@@ -221,7 +221,7 @@ class Cli_Command {
      * @return int The post ID.
      */
     private static function get_page_id( string $id_or_url ): int {
-        $page_id = ctype_digit( $id_or_url ) ? (int) $id_or_url : url_to_postid( $id_or_url );
+        $page_id = ctype_digit( $id_or_url ) ? (int) $id_or_url : self::get_page_id_from_url( $id_or_url );
         $page    = $page_id ? get_post( $page_id ) : null;
 
         if ( ! $page ) {
@@ -242,14 +242,23 @@ class Cli_Command {
             );
         }
 
-        // On this page, browsers check for refreshes of the first post in the list instead.
-        if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $page->ID ) {
-            \WP_CLI::error(
-                sprintf( '"%s" can\'t be refreshed on its own because it lists your latest posts. Use "wp force-refresh site" instead.', $id_or_url )
-            );
-        }
-
         return $page->ID;
+    }
+
+    /**
+     * Get the ID of the page or post at a URL.
+     *
+     * @param string $url The URL.
+     *
+     * @return int The post ID, or 0 when there is none.
+     */
+    private static function get_page_id_from_url( string $url ): int {
+        // WordPress doesn't find the page that lists the latest posts, unless it's a page like any other.
+        add_filter( 'pre_option_page_for_posts', '__return_zero' );
+        $page_id = url_to_postid( $url );
+        remove_filter( 'pre_option_page_for_posts', '__return_zero' );
+
+        return $page_id;
     }
 
     /**

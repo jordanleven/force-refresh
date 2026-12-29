@@ -108,6 +108,16 @@ if ( ! function_exists( 'apply_filters' ) ) {
         return true;
     }
 
+    function remove_filter( string $hook, callable $callback ): bool {
+        $callbacks = $GLOBALS['wp_stub_hooks'][ $hook ] ?? array();
+        $GLOBALS['wp_stub_hooks'][ $hook ] = array_filter( $callbacks, fn ( $added ) => $added !== $callback );
+        return true;
+    }
+
+    function __return_zero(): int {
+        return 0;
+    }
+
     function remove_all_filters( string $hook ): bool {
         unset( $GLOBALS['wp_stub_hooks'][ $hook ] );
         return true;

@@ -56,6 +56,20 @@ final class ActionsClientTest extends TestCase {
     private static $mock_get_the_id;
 
     /**
+     * Mock for `is_home` in the plugin namespace.
+     *
+     * @var Mocks\Mock_Function
+     */
+    private static $mock_is_home;
+
+    /**
+     * Mock for `get_queried_object_id` in the plugin namespace.
+     *
+     * @var Mocks\Mock_Function
+     */
+    private static $mock_get_queried_object_id;
+
+    /**
      * Mock for `get_current_blog_id` in the API namespace.
      *
      * @var Mocks\Mock_Get_Current_Blog_Id
@@ -91,10 +105,13 @@ final class ActionsClientTest extends TestCase {
     public static function setUpBeforeClass(): void {
         self::$mock_get_option_services = new Mocks\Mock_Get_Option( self::SERVICES_NAMESPACE );
         self::$mock_get_the_id          = new Mocks\Mock_Function( __NAMESPACE__, 'get_the_ID' );
+        self::$mock_is_home             = new Mocks\Mock_Function( __NAMESPACE__, 'is_home' );
         self::$mock_get_current_blog_id = new Mocks\Mock_Get_Current_Blog_Id( self::API_NAMESPACE );
         self::$mock_get_rest_url        = new Mocks\Mock_Get_Rest_Url( self::API_NAMESPACE );
         self::$mock_wp_upload_dir       = new Mocks\Mock_Wp_Upload_Dir( self::SERVICES_NAMESPACE );
         self::$mock_current_time        = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
+
+        self::$mock_get_queried_object_id = new Mocks\Mock_Function( __NAMESPACE__, 'get_queried_object_id' );
 
         self::$mock_get_the_id->set_return_value( 42 );
         self::$mock_get_current_blog_id->set_return_value( 1 );
@@ -115,6 +132,8 @@ final class ActionsClientTest extends TestCase {
     public static function tearDownAfterClass(): void {
         self::$mock_get_option_services->disable();
         self::$mock_get_the_id->disable();
+        self::$mock_is_home->disable();
+        self::$mock_get_queried_object_id->disable();
         self::$mock_get_current_blog_id->disable();
         self::$mock_get_rest_url->disable();
         self::$mock_wp_upload_dir->disable();
@@ -130,6 +149,8 @@ final class ActionsClientTest extends TestCase {
         self::$mock_get_option_services->set_return_value( false );
         self::$mock_get_option_services->clear_option_map();
         self::$mock_get_option_services->set_option_value( 'force_refresh_refresh_interval', 120 );
+        self::$mock_is_home->set_return_value( false );
+        self::$mock_get_queried_object_id->set_return_value( 42 );
 
         foreach ( array( 'refresh_interval', 'client_data', 'enqueue_client_script' ) as $hook ) {
             \remove_all_filters( 'force_refresh/' . $hook );
@@ -205,6 +226,36 @@ final class ActionsClientTest extends TestCase {
         \remove_all_filters( 'force_refresh/refresh_interval' );
         \add_filter( 'force_refresh/client_data', fn ( $data ) => array( 'refreshInterval' => $filtered ) + $data );
         $this->assertSame( $expected, get_client_localized_data()['refreshInterval'] );
+    }
+
+    /**
+     * The conditional tags and queried object of each kind of page, and the ID its browsers should
+     * check. The first post in every list is 42.
+     *
+     * @return array
+     */
+    public static function page_ids(): array {
+        return array(
+            'post or page'                  => array( false, 42, 42 ),
+            'posts page'                    => array( true, 7, 7 ),
+            'homepage with latest posts'    => array( true, 0, 42 ),
+            'archive, whose ID is a term'   => array( false, 3, 42 ),
+        );
+    }
+
+    /**
+     * Test that browsers on the posts page check for the page itself, not for the first post in it.
+     *
+     * @param bool $is_home    Whether the page lists the latest posts.
+     * @param int  $queried_id The ID of the queried object.
+     * @param int  $expected   The ID browsers should check.
+     */
+    #[DataProvider( 'page_ids' )]
+    public function testPostIdIsThePageThatCanBeRefreshed( bool $is_home, int $queried_id, int $expected ): void {
+        self::$mock_is_home->set_return_value( $is_home );
+        self::$mock_get_queried_object_id->set_return_value( $queried_id );
+
+        $this->assertSame( $expected, get_client_localized_data()['postId'] );
     }
 
     /**

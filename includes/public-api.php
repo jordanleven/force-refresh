@@ -34,17 +34,12 @@ function force_refresh_site(): bool {
  *
  * @param int $post_id The ID of the page or post, of any post type.
  *
- * @return bool False when the refresh could not be saved or browsers can't get it, when there is no
- *              post with that ID, or when it's the page that lists the latest posts. Otherwise true.
+ * @return bool False when the refresh could not be saved or browsers can't get it, or when there is no
+ *              post with that ID. Otherwise true.
  */
 function force_refresh_page( $post_id ): bool {
     // WordPress uses the current post for an empty ID, so check that there is one.
     if ( ! is_numeric( $post_id ) || (int) $post_id < 1 || ! get_post( (int) $post_id ) ) {
-        return false;
-    }
-
-    // On this page, browsers check for refreshes of the first post in the list instead.
-    if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === (int) $post_id ) {
         return false;
     }
 

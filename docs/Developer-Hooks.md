@@ -53,7 +53,7 @@ Refreshes a single page or post for everyone currently viewing it.
 
 - **Parameters:**
   - `$post_id` (`int`): The ID of the page or post. Any post type works, including ones without the Force Refresh box.
-- **Returns:** `bool`. `false` when the refresh could not be saved or browsers can't get it, when there is no post with that ID, or when it's the page that lists your latest posts. Otherwise `true`. Use `force_refresh_site()` for the page that lists your latest posts.
+- **Returns:** `bool`. `false` when the refresh could not be saved or browsers can't get it, or when there is no post with that ID. Otherwise `true`.
 - **Since:** 4.1.0
 
 In two cases the function returns `true`, but no open page reloads:
@@ -162,7 +162,7 @@ Changes the data passed to the script that checks for refreshes.
 - **Parameters:**
   - `$data` (`array`): The data for the current page:
     - `apiEndpoint` (`string`): The URL that says which version is current.
-    - `postId` (`int|false`): The current post ID.
+    - `postId` (`int|false`): The current post ID. On the page you chose as **Posts page** under **Settings > Reading**, it's the ID of that page. On any other list, such as a category or a homepage that shows your latest posts, it's the ID of the first post.
     - `isDebugActive` (`bool`): Whether Debug Mode is on. Pages then log details to the browser console, but don't reload. Use a real `true` or `false`, since any text turns it on, even `'false'`.
     - `refreshInterval` (`int`): The interval in seconds, after `force_refresh/refresh_interval`.
     - `versionFileUrl` (`string|null`): The URL of the static version file, without a query string, or `null` when the update method is WordPress API.

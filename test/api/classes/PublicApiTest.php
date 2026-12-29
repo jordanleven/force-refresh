@@ -103,19 +103,16 @@ final class PublicApiTest extends TestCase {
     }
 
     /**
-     * Test that the Posts page can't be refreshed, since browsers there check for the first post in
-     * the list. The setting is ignored while the homepage shows the latest posts.
+     * Test that the page that lists the latest posts can be refreshed like any other.
      */
-    public function testRefreshPageRejectsThePostsPage(): void {
+    public function testRefreshPageAcceptsThePostsPage(): void {
         $GLOBALS['wp_stub_options'] = array(
             'show_on_front'  => 'page',
             'page_for_posts' => '42',
         );
-        $this->assertFalse( \force_refresh_page( 42 ) );
-        $this->assertSame( array(), $this->actions );
 
-        $GLOBALS['wp_stub_options']['show_on_front'] = 'posts';
         $this->assertTrue( \force_refresh_page( 42 ) );
+        $this->assertSame( array( array( 'page', 42, 'api' ) ), $this->actions );
     }
 
     /**

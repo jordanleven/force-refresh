@@ -84,6 +84,19 @@ function get_valid_client_data( $filtered, array $data ): array {
 }
 
 /**
+ * Get the ID of the page or post that the current page checks for refreshes of.
+ *
+ * @return int|false False when there is none, such as for a search without results.
+ */
+function get_client_post_id() {
+    // On the page that lists the latest posts, the current post is the first one in the list. The
+    // homepage can list them without being a page, and then has no queried object.
+    $posts_page_id = is_home() ? get_queried_object_id() : 0;
+
+    return $posts_page_id ? $posts_page_id : get_the_ID();
+}
+
+/**
  * Build the localized data array passed to the client JS.
  *
  * @return array
@@ -93,7 +106,7 @@ function get_client_localized_data(): array {
 
     $data = array(
         'apiEndpoint'     => Api_Handler_Client::get_rest_endpoint(),
-        'postId'          => get_the_ID(),
+        'postId'          => get_client_post_id(),
         'isDebugActive'   => Debug_Storage_Service::debug_mode_is_active(),
         'refreshInterval' => get_client_refresh_interval(),
         'featureFlags'    => Feature_Flag_Service::get_all(),

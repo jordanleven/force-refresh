@@ -107,7 +107,9 @@ final class CliCommandTest extends TestCase {
                 'get_post_status'           => fn ( $post ) => $posts[ $post->ID ][1],
                 'is_post_publicly_viewable' => fn ( $post ) => 'publish' === $posts[ $post->ID ][1],
                 'is_post_type_viewable'     => fn ( string $type ) => 'nav_menu_item' !== $type,
-                'url_to_postid'             => fn ( string $url ) => 'https://example.com/page-7/' === $url ? 7 : 0,
+                // Like WordPress, this doesn't find the page that lists the latest posts.
+                'url_to_postid'             => fn ( string $url ) => 'https://example.com/page-7/' === $url
+                    && '7' !== \apply_filters( 'pre_option_page_for_posts', self::$options['page_for_posts'] ?? false ) ? 7 : 0,
                 'wp_date'                   => fn ( string $format, int $timestamp ) =>
                     ( new \DateTimeImmutable( "@{$timestamp}" ) )->setTimezone( new \DateTimeZone( 'America/New_York' ) )->format( $format ),
                 'wp_timezone'               => fn () => new \DateTimeZone( 'America/New_York' ),
@@ -264,20 +266,19 @@ final class CliCommandTest extends TestCase {
     }
 
     /**
-     * Browsers on the Posts page check for the first post in the list, so they would miss its refresh.
+     * The page that lists the latest posts can be refreshed like any other.
      */
-    public function testPageRejectsThePostsPage(): void {
-        $options       = array(
+    #[DataProvider( 'providePublishedPages' )]
+    public function testPageRefreshesThePostsPage( string $id_or_url ): void {
+        self::$options = array(
             'show_on_front'  => 'page',
             'page_for_posts' => '7',
         );
-        self::$options = $options;
 
-        $this->assert_command_fails(
-            fn () => ( new Cli_Command() )->page( array( '7' ) ),
-            '"7" can\'t be refreshed on its own because it lists your latest posts. Use "wp force-refresh site" instead.'
-        );
-        $this->assertSame( $options, self::$options );
+        ( new Cli_Command() )->page( array( $id_or_url ) );
+
+        $this->assertSame( array( 7 ), array_keys( self::$options['force_refresh_page_versions'] ) );
+        $this->assertSame( '7', \apply_filters( 'pre_option_page_for_posts', '7' ), 'The setting is only ignored while finding the page.' );
     }
 
     /**
