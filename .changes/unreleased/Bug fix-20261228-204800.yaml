@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where administrators of a new site got a permission error from the REST API until someone opened the WordPress admin. Administrators can now use it right away. If you then take the Force Refresh capability away from them, opening the admin no longer gives it back.
+time: 2026-12-28T20:48:00.000000-05:00
