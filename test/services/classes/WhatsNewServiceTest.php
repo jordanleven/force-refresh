@@ -10,6 +10,7 @@ namespace JordanLeven\Plugins\ForceRefresh\Services;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
 
 require_once __DIR__ . '/class-mocked-service-test-case.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-debug-storage-service.php';

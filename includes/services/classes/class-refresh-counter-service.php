@@ -7,6 +7,8 @@
 
 namespace JordanLeven\Plugins\ForceRefresh\Services;
 
+use JordanLeven\Plugins\ForceRefresh\Services\Atomic_Option_Service;
+
 /**
  * Class for tracking refresh counts by type.
  */
@@ -46,7 +48,7 @@ class Refresh_Counter_Service {
      * @return void
      */
     public static function increment_site_refresh_count(): void {
-        update_option( self::OPTION_SITE_REFRESH_COUNT, self::get_refresh_count_site() + 1 );
+        Atomic_Option_Service::update( self::OPTION_SITE_REFRESH_COUNT, fn ( $count ) => (int) $count + 1 );
     }
 
     /**
@@ -57,11 +59,14 @@ class Refresh_Counter_Service {
      * @return void
      */
     public static function increment_page_refresh_count( int $page_id ): void {
-        $raw            = get_option( self::OPTION_PAGE_REFRESH_COUNTS, array() );
-        $counts         = is_array( $raw ) ? $raw : array();
-        $key            = (string) $page_id;
-        $current        = self::get_refresh_count_page( $page_id );
-        $counts[ $key ] = $current + 1;
-        update_option( self::OPTION_PAGE_REFRESH_COUNTS, $counts );
+        Atomic_Option_Service::update(
+            self::OPTION_PAGE_REFRESH_COUNTS,
+            function ( $counts ) use ( $page_id ) {
+                $counts         = is_array( $counts ) ? $counts : array();
+                $key            = (string) $page_id;
+                $counts[ $key ] = (int) ( $counts[ $key ] ?? 0 ) + 1;
+                return $counts;
+            }
+        );
     }
 }

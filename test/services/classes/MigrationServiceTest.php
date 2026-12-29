@@ -10,6 +10,7 @@ namespace JordanLeven\Plugins\ForceRefresh\Services;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
 
 require_once __DIR__ . '/class-mocked-service-test-case.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-migration-service.php';
 
@@ -61,6 +62,7 @@ final class MigrationServiceTest extends Mocked_Service_Test_Case {
     public function setUp(): void {
         self::$mock_get_option->set_return_value( array() );
         self::$mock_get_option->clear_option_map();
+        self::$mock_update_option->set_return_value( true );
         self::$wpdb->set_next_results( array() );
         self::$wpdb->last_delete_args = null;
     }
@@ -184,6 +186,22 @@ final class MigrationServiceTest extends Mocked_Service_Test_Case {
         $this->assertNotNull( self::$wpdb->last_delete_args );
         $this->assertSame( 'wp_postmeta', self::$wpdb->last_delete_args[0] );
         $this->assertSame( Versions_Storage_Service::OPTION_PAGE_VERSION_LEGACY, self::$wpdb->last_delete_args[1]['meta_key'] );
+    }
+
+    /**
+     * Versions that could not be saved stay in the legacy post meta, to be migrated on the next request.
+     */
+    public function testMigrationThatFailsToSaveKeepsLegacyPostMeta(): void {
+        $row             = new \stdClass();
+        $row->post_id    = '5';
+        $row->meta_value = 'ver';
+        self::$wpdb->set_next_results( array( $row ) );
+        self::$mock_update_option->set_return_value( false );
+
+        Migration_Service::run_pending();
+
+        $this->assertNull( self::$wpdb->last_delete_args );
+        $this->assertSame( Versions_Storage_Service::OPTION_PAGE_VERSIONS, self::$mock_update_option->get_last_invocation_arguments()[0] );
     }
 
     /**

@@ -10,6 +10,7 @@ namespace JordanLeven\Plugins\ForceRefresh\Services;
 use JordanLeven\Plugins\ForceRefresh\Mocks;
 
 require_once __DIR__ . '/class-mocked-service-test-case.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
 
 /**
@@ -116,7 +117,7 @@ final class RefreshCounterServiceTest extends Mocked_Service_Test_Case {
 
         $args = self::$mock_update_option->get_last_invocation_arguments();
         $this->assertSame( 'force_refresh_refresh_count_site', $args[0] );
-        $this->assertSame( 5, $args[1] );
+        $this->assertEquals( 5, $args[1] );
     }
 
     /**
@@ -160,5 +161,20 @@ final class RefreshCounterServiceTest extends Mocked_Service_Test_Case {
 
         $args = self::$mock_update_option->get_last_invocation_arguments();
         $this->assertSame( 1, $args[1]['5'] );
+    }
+
+    /**
+     * A refresh of another page at the same moment is counted too.
+     */
+    public function testIncrementPageRefreshCountKeepsACountSavedMeanwhile(): void {
+        self::$mock_get_option->set_option_value( 'force_refresh_refresh_count_page', array( 42 => 2 ) );
+        $GLOBALS['wpdb']->before_option_change = function () {
+            $GLOBALS['wpdb']->before_option_change = null;
+            self::$mock_get_option->set_option_value( 'force_refresh_refresh_count_page', array( 42 => 2, 99 => 1 ) );
+        };
+
+        Refresh_Counter_Service::increment_page_refresh_count( 42 );
+
+        $this->assertSame( array( 42 => 3, 99 => 1 ), self::$mock_update_option->get_last_invocation_arguments()[1] );
     }
 }

@@ -30,8 +30,10 @@ class Migration_Service {
 
         foreach ( self::get_migrations() as $id => $migration ) {
             if ( ! in_array( $id, $ran, true ) ) {
-                $migration();
-                $ran[] = $id;
+                // One that couldn't save its data is tried again on the next request.
+                if ( $migration() ) {
+                    $ran[] = $id;
+                }
             }
         }
 
@@ -57,9 +59,9 @@ class Migration_Service {
      * Reads all posts carrying the legacy meta key, writes them into
      * OPTION_PAGE_VERSIONS, then removes the individual meta rows.
      *
-     * @return void
+     * @return bool False when the versions could not be saved, and the meta rows are kept.
      */
-    private static function migrate_page_versions_to_option(): void {
+    private static function migrate_page_versions_to_option(): bool {
         global $wpdb;
 
         $legacy_key = Versions_Storage_Service::OPTION_PAGE_VERSION_LEGACY;
@@ -73,7 +75,7 @@ class Migration_Service {
         );
 
         if ( empty( $rows ) ) {
-            return;
+            return true;
         }
 
         $versions = array();
@@ -82,12 +84,18 @@ class Migration_Service {
         }
 
         // Another plugin can refresh a page before this runs, so keep the versions that are already there.
-        $existing = get_option( Versions_Storage_Service::OPTION_PAGE_VERSIONS, array() );
-        $versions = ( is_array( $existing ) ? $existing : array() ) + $versions;
+        $is_saved = Atomic_Option_Service::update(
+            Versions_Storage_Service::OPTION_PAGE_VERSIONS,
+            fn ( $existing ) => ( is_array( $existing ) ? $existing : array() ) + $versions
+        );
 
-        update_option( Versions_Storage_Service::OPTION_PAGE_VERSIONS, $versions );
+        if ( ! $is_saved ) {
+            return false;
+        }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
         $wpdb->delete( $wpdb->postmeta, array( 'meta_key' => $legacy_key ) );
+
+        return true;
     }
 }

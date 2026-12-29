@@ -15,6 +15,7 @@ use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-service.php';

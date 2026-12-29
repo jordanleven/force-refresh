@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where a page refresh could be lost when two pages were refreshed at the same moment. You saw a success message for both, but your visitors on one of the pages didn't get the refresh.
+time: 2026-12-28T20:45:00.000000-05:00

@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 require_once __DIR__ . '/class-mocked-service-test-case.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 
 /**
@@ -366,6 +367,21 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array() );
 
         $this->assertSame( '0', Versions_Storage_Service::get_page_version( 99 ) );
+    }
+
+    /**
+     * Two page refreshes at the same moment are both kept.
+     */
+    public function testSetPageVersionKeepsAPageRefreshedMeanwhile(): void {
+        $this->keep_saved_options( array( 'force_refresh_page_versions' => array( 7 => 'old' ) ) );
+        $GLOBALS['wpdb']->before_option_change = function () {
+            $GLOBALS['wpdb']->before_option_change = null;
+            self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array( 7 => 'theirs' ) );
+        };
+
+        $this->assertTrue( Versions_Storage_Service::set_page_version( 42, 'mine' ) );
+        $this->assertSame( 'theirs', Versions_Storage_Service::get_page_version( 7 ) );
+        $this->assertSame( 'mine', Versions_Storage_Service::get_page_version( 42 ) );
     }
 
     /**

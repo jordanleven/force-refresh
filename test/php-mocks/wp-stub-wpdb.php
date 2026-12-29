@@ -19,6 +19,20 @@ if ( ! class_exists( 'wpdb' ) ) {
         public string $postmeta = 'wp_postmeta';
 
         /**
+         * The options table name.
+         *
+         * @var string
+         */
+        public string $options = 'wp_options';
+
+        /**
+         * Called before each change of an option, to simulate another request that is first.
+         *
+         * @var callable|null
+         */
+        public $before_option_change = null;
+
+        /**
          * Constructor — accepts optional credentials so callers match the real wpdb signature.
          *
          * @param string $dbuser     Unused in stub.
@@ -116,6 +130,46 @@ if ( ! class_exists( 'wpdb' ) ) {
          */
         public function get_var( string $query ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
             return $this->next_var;
+        }
+
+        /**
+         * Stub for wpdb::get_row() that reads an option.
+         *
+         * The mocked option functions of the services stand in for the options table.
+         *
+         * @param string $query Unused in this stub, since it follows prepare().
+         *
+         * @return object|null The row, or null when the option doesn't exist.
+         */
+        public function get_row( string $query ): ?object { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+            $value = \JordanLeven\Plugins\ForceRefresh\Services\get_option( $this->last_prepare_args[1] );
+
+            return null === $value || false === $value ? null : (object) array( 'option_value' => maybe_serialize( $value ) );
+        }
+
+        /**
+         * Stub for wpdb::query() that adds an option, or changes it when the expected value is still stored.
+         *
+         * @param string $query The query.
+         *
+         * @return int|bool The number of changed rows, or false when it can't be saved.
+         */
+        public function query( string $query ) {
+            $is_insert = 0 === strpos( $query, 'INSERT IGNORE' );
+            $args      = $this->last_prepare_args;
+
+            list( $name, $value, $expected ) = $is_insert ? array( $args[1], $args[2], null ) : array( $args[2], $args[1], $args[3] );
+
+            if ( $this->before_option_change ) {
+                ( $this->before_option_change )();
+            }
+
+            $row = $this->get_row( $this->prepare( 'SELECT', $name ) );
+            if ( ( $row ? (string) $row->option_value : null ) !== $expected ) {
+                return 0;
+            }
+
+            return \JordanLeven\Plugins\ForceRefresh\Services\update_option( $name, maybe_unserialize( $value ) ) ? 1 : false;
         }
 
         /**

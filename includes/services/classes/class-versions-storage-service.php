@@ -7,6 +7,7 @@
 
 namespace JordanLeven\Plugins\ForceRefresh\Services;
 
+use JordanLeven\Plugins\ForceRefresh\Services\Atomic_Option_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Options_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Version_File_Service;
 
@@ -20,9 +21,14 @@ class Versions_Storage_Service {
     const OPTION_PAGE_VERSIONS = 'force_refresh_page_versions';
 
     /**
-     * How often to try writing the version file.
+     * How often to try writing the version file. Many refreshes at once can each need several.
      */
-    const VERSION_FILE_WRITE_ATTEMPTS = 3;
+    const VERSION_FILE_WRITE_ATTEMPTS = 20;
+
+    /**
+     * How many of those can fail to write the file at all, which waiting rarely solves.
+     */
+    const VERSION_FILE_WRITE_FAILURES = 3;
 
     /**
      * The legacy post meta key used before page versions were stored as a single option.
@@ -60,13 +66,15 @@ class Versions_Storage_Service {
      * @return bool True when the version was saved.
      */
     public static function set_page_version( int $page_id, string $page_version ): bool {
-        // All pages are saved together, so an outdated list would undo another page's refresh.
-        self::clear_cached_options( array( self::OPTION_PAGE_VERSIONS ) );
-
-        $versions                      = self::get_all_page_versions();
-        $versions[ (string) $page_id ] = $page_version;
-
-        return self::save_option( self::OPTION_PAGE_VERSIONS, $versions );
+        // All pages are saved together, so saving an outdated list would undo another page's refresh.
+        return Atomic_Option_Service::update(
+            self::OPTION_PAGE_VERSIONS,
+            function ( $versions ) use ( $page_id, $page_version ) {
+                $versions                      = is_array( $versions ) ? $versions : array();
+                $versions[ (string) $page_id ] = $page_version;
+                return $versions;
+            }
+        );
     }
 
     /**
@@ -92,7 +100,7 @@ class Versions_Storage_Service {
      */
     public static function publish_versions(): bool {
         // An admin may have changed the update method since a long-running process cached it.
-        self::clear_cached_options( array( Options_Storage_Service::OPTION_STATIC_FILE_POLLING ) );
+        Atomic_Option_Service::clear_cache( array( Options_Storage_Service::OPTION_STATIC_FILE_POLLING ) );
 
         return ! Options_Storage_Service::get_use_static_file_polling()
             || self::sync_version_file()
@@ -110,12 +118,21 @@ class Versions_Storage_Service {
      * @return bool True when the file was written and has the versions that are saved now.
      */
     public static function sync_version_file(): bool {
-        for ( $attempt = 0; $attempt < self::VERSION_FILE_WRITE_ATTEMPTS; $attempt++ ) {
+        $failures = 0;
+
+        for ( $attempt = 0; $attempt < self::VERSION_FILE_WRITE_ATTEMPTS && $failures < self::VERSION_FILE_WRITE_FAILURES; $attempt++ ) {
+            if ( $attempt > 0 ) {
+                // Give another refresh the time to finish its own write.
+                usleep( random_int( 1000, 10000 ) );
+            }
+
             $is_written = Version_File_Service::write( self::get_saved_versions() );
 
             if ( $is_written && self::is_version_file_current() ) {
                 return true;
             }
+
+            $failures += $is_written ? 0 : 1;
         }
 
         return false;
@@ -152,30 +169,17 @@ class Versions_Storage_Service {
      * @return array
      */
     private static function get_saved_versions(): array {
-        // A long-running process, such as an import, may have cached these before another refresh.
-        self::clear_cached_options( array( self::OPTION_SITE_VERSION, self::OPTION_PAGE_VERSIONS ) );
+        // The cached versions can be from before another refresh, and would then undo it in the file.
+        $site_version  = Atomic_Option_Service::get( self::OPTION_SITE_VERSION );
+        $page_versions = Atomic_Option_Service::get( self::OPTION_PAGE_VERSIONS );
 
-        $data          = array( 'site' => self::get_site_version() );
-        $page_versions = self::get_all_page_versions();
+        $data = array( 'site' => $site_version ? $site_version : '0' );
 
-        if ( ! empty( $page_versions ) ) {
+        if ( is_array( $page_versions ) && ! empty( $page_versions ) ) {
             $data['pages'] = $page_versions;
         }
 
         return $data;
-    }
-
-    /**
-     * Make WordPress read options from the database the next time they're used.
-     *
-     * @param string[] $options The option names.
-     *
-     * @return void
-     */
-    private static function clear_cached_options( array $options ): void {
-        foreach ( array_merge( $options, array( 'alloptions', 'notoptions' ) ) as $key ) {
-            wp_cache_delete( $key, 'options' );
-        }
     }
 
     /**
@@ -185,17 +189,17 @@ class Versions_Storage_Service {
      * when another request just saved the same version. The cached options are dropped first,
      * so the check reads the database.
      *
-     * @param string       $option The option name.
-     * @param string|array $value  The value to save.
+     * @param string $option The option name.
+     * @param string $value  The value to save.
      *
      * @return bool True when the value is stored.
      */
-    private static function save_option( string $option, $value ): bool {
+    private static function save_option( string $option, string $value ): bool {
         if ( update_option( $option, $value ) ) {
             return true;
         }
 
-        self::clear_cached_options( array( $option ) );
+        Atomic_Option_Service::clear_cache( array( $option ) );
 
         return get_option( $option ) === $value;
     }

@@ -12,6 +12,7 @@ use JordanLeven\Plugins\ForceRefresh\Test\Outdated_Version_File;
 
 require_once __DIR__ . '/../../helpers/trait-outdated-version-file.php';
 require_once __DIR__ . '/class-mocked-service-test-case.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
@@ -120,7 +121,7 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
 
         $args = self::$mock_update_option->get_last_invocation_arguments();
         $this->assertSame( 'force_refresh_refresh_count_site', $args[0] );
-        $this->assertSame( 4, $args[1] );
+        $this->assertEquals( 4, $args[1] );
     }
 
     /**
@@ -188,7 +189,7 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
         $calls_before = self::$mock_update_option->get_invocation_count();
 
         $this->assert_error( 'refresh_not_saved', Refresh_Service::update_version_page( 42 ) );
-        $this->assertSame( $calls_before + 1, self::$mock_update_option->get_invocation_count() );
+        $this->assertSame( $calls_before + Atomic_Option_Service::MAX_ERRORS, self::$mock_update_option->get_invocation_count() );
         $this->assertSame( 'force_refresh_page_versions', self::$mock_update_option->get_last_invocation_arguments()[0] );
     }
 

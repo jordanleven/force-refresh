@@ -19,6 +19,7 @@ require_once __DIR__ . '/../../../includes/api/interfaces/interface-api-handler.
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-client.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-version-file-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-options-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-debug-storage-service.php';
