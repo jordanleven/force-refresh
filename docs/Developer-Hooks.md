@@ -85,7 +85,7 @@ Fires once after each refresh, when browsers can get it. It doesn't fire when a 
   - `$post_id` (`int`): The refreshed post ID, or `0` when the whole site was refreshed.
   - `$source` (`string`): What requested the refresh:
     - `'button'`: a Force Refresh button in the WordPress admin, or a REST request to refresh the site or a page.
-    - `'schedule'`: a scheduled refresh, when it runs. This includes refreshes scheduled with WP-CLI or the REST API.
+    - `'schedule'`: a scheduled refresh, when it runs. This includes refreshes scheduled with WP-CLI or the REST API. One that fails is tried again up to three times, and the action only fires for a try that works.
     - `'api'`: `force_refresh_site()` or `force_refresh_page()`.
     - `'cli'`: `wp force-refresh site` or `wp force-refresh page`.
 - **Since:** 4.1.0

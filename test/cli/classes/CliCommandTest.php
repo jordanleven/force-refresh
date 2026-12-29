@@ -28,6 +28,7 @@ require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-scheduled-refresh-failure-service.php';
 require_once __DIR__ . '/../../../includes/cli/classes/class-cli-command.php';
 
 /**
@@ -401,6 +402,7 @@ final class CliCommandTest extends TestCase {
                 'site_version'        => 'abcdef12',
                 'last_site_refresh'   => '2027-01-15 09:30:00 EST',
                 'scheduled_refreshes' => '2027-01-31 15:00:00 EST, 2027-07-01 15:00:00 EDT',
+                'failed_scheduled_refresh' => '2027-01-15 09:35:00 EST',
                 'last_cron_run'       => '2027-01-15 09:41:12 EST',
                 'refresh_interval'    => 120,
             ),
@@ -421,6 +423,7 @@ final class CliCommandTest extends TestCase {
                 'site_version'        => 'abcdef12',
                 'last_site_refresh'   => '2027-01-15T09:30:00-05:00',
                 'scheduled_refreshes' => array( '2027-01-31T15:00:00-05:00', '2027-07-01T15:00:00-04:00' ),
+                'failed_scheduled_refresh' => '2027-01-15T09:35:00-05:00',
                 'last_cron_run'       => '2027-01-15T09:41:12-05:00',
                 'refresh_interval'    => 120,
             ),
@@ -439,6 +442,7 @@ final class CliCommandTest extends TestCase {
                 'site_version'        => '0',
                 'last_site_refresh'   => 'Never',
                 'scheduled_refreshes' => 'None',
+                'failed_scheduled_refresh' => 'None',
                 'last_cron_run'       => 'Never',
                 'refresh_interval'    => 120,
             ),
@@ -450,6 +454,10 @@ final class CliCommandTest extends TestCase {
         self::$options = array(
             'force_refresh_current_site_version' => 'abcdef12',
             'force_refresh_last_site_refresh'    => gmmktime( 14, 30, 0, 1, 15, 2027 ),
+            'force_refresh_failed_scheduled_refresh' => array(
+                'timestamp' => gmmktime( 14, 35, 0, 1, 15, 2027 ),
+                'code'      => 'refresh_not_saved',
+            ),
             'force_refresh_last_cron_run'        => gmmktime( 14, 41, 12, 1, 15, 2027 ),
             'cron'                               => array(
                 gmmktime( 20, 0, 0, 1, 31, 2027 ) => array(

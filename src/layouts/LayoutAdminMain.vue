@@ -36,6 +36,14 @@
     </div>
     <div class="admin-section__notifications">
       <AdminNotification
+        v-if="failedScheduledRefresh"
+        :key="failedScheduledRefresh.timestamp"
+        :message="failedScheduledRefreshMessage"
+        type="error"
+        data-test="failed-scheduled-refresh"
+        @notification-closed="dismissFailedScheduledRefresh"
+      />
+      <AdminNotification
         v-if="isAdminNotificationSet"
         :message="notificationMessage.message"
         :type="notificationMessage.type"
@@ -107,7 +115,7 @@ import VueTypes from 'vue-types';
 import { mapActions, mapGetters } from 'vuex';
 import AdminHeaderBadge from '@/components/AdminHeaderBadge/AdminHeaderBadge.vue';
 import AdminMain from '@/components/AdminMain/AdminMain.vue';
-import { isScheduledRefreshImminent } from '@/components/AdminMainRefresh/AdminMainRefreshUtils.js';
+import { getLastSiteRefreshLabel, isScheduledRefreshImminent } from '@/components/AdminMainRefresh/AdminMainRefreshUtils.js';
 import AdminNotification from '@/components/AdminNotification/AdminNotification.vue';
 import AdminReleaseNotes from '@/components/AdminReleaseNotes/AdminReleaseNotes.vue';
 import {
@@ -119,7 +127,12 @@ import {
 import AdminScheduleRefresh from '@/components/AdminScheduleRefresh/AdminScheduleRefresh.vue';
 import AdminTroubleshooting from '@/components/AdminTroubleshooting/AdminTroubleshooting.vue';
 import { versionSatisfies, getSanitizedVersion, isDevelopmentVersion } from '@/js/admin/compare-versions.js';
-import { isStaticFileError, isStaticFileLeftBehind, isSuccess } from '@/js/utilities/apiResponse.js';
+import {
+  ERROR_STATIC_FILE_NOT_UPDATED,
+  isStaticFileError,
+  isStaticFileLeftBehind,
+  isSuccess,
+} from '@/js/utilities/apiResponse.js';
 
 const LAST_REFRESH_RETRY_IN_MILLISECONDS = 5000;
 
@@ -159,6 +172,16 @@ export default {
     };
   },
   computed: {
+    failedScheduledRefreshMessage() {
+      const { code, timestamp } = this.failedScheduledRefresh;
+      const { date, time, timezone } = getLastSiteRefreshLabel(timestamp, this.siteTimezone);
+      return this.$t(
+        code === ERROR_STATIC_FILE_NOT_UPDATED
+          ? 'ADMIN_NOTIFICATIONS.SCHEDULED_REFRESH_STATIC_FILE_FAILURE'
+          : 'ADMIN_NOTIFICATIONS.SCHEDULED_REFRESH_NOT_SAVED',
+        { date, time, timezone },
+      );
+    },
     headerClass() {
       return [
         this.troubleshootingPageIsActive && 'header--troubleshooting-active',
@@ -196,6 +219,7 @@ export default {
     },
     ...mapGetters([
       'detectedCdn',
+      'failedScheduledRefresh',
       'isDebugActive',
       'isFeatureEnabled',
       'lastSiteRefresh',
@@ -246,6 +270,12 @@ export default {
         this.notificationMessageSetSuccess(this.$t('ADMIN_NOTIFICATIONS.SCHEDULED_REFRESH_DELETE_SUCCESS'));
       } else {
         this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SCHEDULED_REFRESH_DELETE_FAILURE'));
+      }
+    },
+    async dismissFailedScheduledRefresh() {
+      const success = await this.requestDismissFailedScheduledRefresh(this.failedScheduledRefresh.timestamp).catch(() => false);
+      if (!success) {
+        this.notificationMessageSetError(this.$t('ADMIN_NOTIFICATIONS.SCHEDULED_REFRESH_DISMISS_FAILURE'));
       }
     },
     exitAdminWindow() {
@@ -369,6 +399,9 @@ export default {
         this.isMenuBarOutdated = true;
       }
 
+      // Saving also updates or removes the static file, which can give visitors the refresh that failed.
+      if (this.failedScheduledRefresh) this.requestScheduledRefreshes().catch(() => {});
+
       if (isSuccess(response) && isStaticFileError(response)) {
         // Reloading the page for the menu bar option would hide this, so that waits for the next save.
         this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_WARNING'), 'warning');
@@ -401,6 +434,7 @@ export default {
     },
     ...mapActions([
       'requestDeleteScheduledRefresh',
+      'requestDismissFailedScheduledRefresh',
       'requestMarkWhatsNewSeen',
       'requestRefreshSite',
       'requestScheduledRefresh',

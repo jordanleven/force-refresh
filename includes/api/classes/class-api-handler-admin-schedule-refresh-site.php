@@ -10,6 +10,8 @@ namespace JordanLeven\Plugins\ForceRefresh\Api;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin;
 use JordanLeven\Plugins\ForceRefresh\Api\Interfaces\Api_Handler_Admin_Interface;
 use JordanLeven\Plugins\ForceRefresh\Services\Refresh_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Scheduled_Refresh_Failure_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Versions_Storage_Service;
 
 /**
  * Main class controller.
@@ -33,6 +35,21 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
     const ACTION_NAME_SCHEDULE_REFRESH_SITE = 'force_refresh_scheduled_site_refresh';
 
     const ENDPOINT_PATH_CRON_STATUS = '/cron-status';
+
+    const ENDPOINT_PATH_FAILURE = '/failed-scheduled-refresh';
+
+    /**
+     * How often to try a scheduled refresh, including the first time.
+     *
+     * With the delay below, this outlasts a short database problem, such as a restart. Trying much
+     * longer would reload visitors' pages at a time the administrator didn't choose.
+     */
+    const MAX_TRIES = 4;
+
+    /**
+     * How long to wait between tries. Many sites with a real cron job run it every five minutes.
+     */
+    const RETRY_DELAY_IN_SECONDS = 5 * MINUTE_IN_SECONDS;
 
     const OPTION_NAME_LAST_CRON_RUN = 'force_refresh_last_cron_run';
 
@@ -69,6 +86,16 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
             ),
         );
 
+        self::register_rest_endpoint(
+            self::ENDPOINT_PATH_FAILURE . '/(?P<timestamp>\d+)',
+            self::ENDPOINT_VERSION,
+            array(
+                'methods'             => \WP_REST_Server::DELETABLE,
+                'callback'            => array( $this, 'dismiss_failed_scheduled_refresh' ),
+                'permission_callback' => $this->get_admin_permission_callback(),
+            ),
+        );
+
         // Register DELETE endpoint with ID path parameter.
         self::register_rest_endpoint(
             self::ENDPOINT_PATH . '/(?P<id>[a-f0-9\-]+)',
@@ -97,7 +124,7 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
      */
     public function register_actions(): void {
         add_action( 'init', array( $this, 'track_cron_run' ) );
-        add_action( self::ACTION_NAME_SCHEDULE_REFRESH_SITE, array( $this, 'executeSiteRefresh' ) );
+        add_action( self::ACTION_NAME_SCHEDULE_REFRESH_SITE, array( $this, 'executeSiteRefresh' ), 10, 2 );
     }
 
     /**
@@ -116,12 +143,83 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
     /**
      * Method for executing a scheduled site refresh.
      *
-     * @param string $uuid The UUID for the scheduled refresh.
+     * One that fails is scheduled again, or reported on the Force Refresh page after the last try.
+     *
+     * @param string $uuid  The UUID for the scheduled refresh.
+     * @param array  $retry For another try, what `schedule_next_try` saved about the earlier ones.
      *
      * @return  void
      */
-    public function executeSiteRefresh( string $uuid ): void {
-        Refresh_Service::update_version_site( Refresh_Service::SOURCE_SCHEDULE );
+    public function executeSiteRefresh( string $uuid, array $retry = array() ): void {
+        $site_version = Versions_Storage_Service::get_site_version();
+
+        if ( $retry ) {
+            // Another refresh has reached visitors in the meantime, so they don't have to reload again.
+            if ( (int) Refresh_Service::get_last_site_refresh() >= $retry['first_tried'] ) {
+                return;
+            }
+
+            // One that was saved but isn't recorded can have reached them too, so keep its version.
+            if ( $site_version !== $retry['previous_version'] ) {
+                $retry['version'] = $site_version;
+            }
+        } else {
+            $retry = array(
+                'tries'            => 0,
+                'first_tried'      => time(),
+                'previous_version' => $site_version,
+                // Every try has the same version, because one that seemed to fail can still have reached visitors.
+                'version'          => Versions_Storage_Service::get_new_version(),
+            );
+        }
+
+        $result = Refresh_Service::update_version_site( Refresh_Service::SOURCE_SCHEDULE, $retry['version'] );
+
+        if ( ! is_wp_error( $result ) ) {
+            return;
+        }
+
+        ++$retry['tries'];
+        if ( ! self::is_due( $uuid ) && $retry['tries'] < self::MAX_TRIES && self::schedule_next_try( $uuid, $retry ) ) {
+            return;
+        }
+
+        Scheduled_Refresh_Failure_Service::record( $retry['first_tried'], $result );
+    }
+
+    /**
+     * Whether WordPress will run a refresh again itself.
+     *
+     * It takes an event off the list before running it, but can't when the database saves nothing.
+     *
+     * @param string $uuid The UUID for the scheduled refresh.
+     *
+     * @return bool
+     */
+    private static function is_due( string $uuid ): bool {
+        foreach ( self::get_scheduled_refreshes() as $scheduled_refresh ) {
+            if ( $uuid === $scheduled_refresh['id'] && $scheduled_refresh['timestamp'] <= time() ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Schedule a refresh that failed again, under the same ID.
+     *
+     * @param string $uuid  The UUID for the scheduled refresh.
+     * @param array  $retry What the next try has to know.
+     *
+     * @return bool False when it could not be scheduled.
+     */
+    private static function schedule_next_try( string $uuid, array $retry ): bool {
+        return (bool) wp_schedule_single_event(
+            time() + self::RETRY_DELAY_IN_SECONDS,
+            self::ACTION_NAME_SCHEDULE_REFRESH_SITE,
+            array( $uuid, $retry )
+        );
     }
 
     /**
@@ -227,9 +325,33 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
             \WP_Http::OK,
             'Successfully retrieved scheduled refreshes.',
             array(
-                'scheduled_refreshes' => self::get_scheduled_refreshes(),
-                'last_site_refresh'   => Refresh_Service::get_last_site_refresh(),
+                'scheduled_refreshes'      => self::get_scheduled_refreshes(),
+                'last_site_refresh'        => Refresh_Service::get_last_site_refresh(),
+                'failed_scheduled_refresh' => Scheduled_Refresh_Failure_Service::get_failure(),
             )
+        );
+    }
+
+    /**
+     * Method for dismissing the report of a scheduled refresh that failed.
+     *
+     * @param \WP_REST_Request $request The request object.
+     *
+     * @return \WP_REST_Response
+     */
+    public function dismiss_failed_scheduled_refresh( \WP_REST_Request $request ): \WP_REST_Response {
+        if ( ! Scheduled_Refresh_Failure_Service::dismiss( (int) $request->get_param( 'timestamp' ) ) ) {
+            return $this->return_api_response(
+                \WP_Http::INTERNAL_SERVER_ERROR,
+                'Failed to dismiss the failed scheduled refresh.'
+            );
+        }
+
+        return $this->return_api_response(
+            \WP_Http::ACCEPTED,
+            'You\'ve successfully dismissed the failed scheduled refresh.',
+            // Another one can have failed since the page was opened.
+            array( 'failed_scheduled_refresh' => Scheduled_Refresh_Failure_Service::get_failure() )
         );
     }
 
@@ -255,6 +377,7 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
         // Check if the scheduled event exists before attempting to delete.
         $cron         = get_option( 'cron' );
         $event_exists = false;
+        $event_args   = array( $id );
 
         if ( is_array( $cron ) ) {
             foreach ( $cron as $cron_event ) {
@@ -266,6 +389,8 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
                     foreach ( $cron_event[ self::ACTION_NAME_SCHEDULE_REFRESH_SITE ] as $event ) {
                         if ( isset( $event['args'][0] ) && $event['args'][0] === $id ) {
                             $event_exists = true;
+                            // A refresh that is tried again has more arguments than its ID.
+                            $event_args = $event['args'];
                             break 2;
                         }
                     }
@@ -283,7 +408,7 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
         }
 
         // Attempt to delete the scheduled hook.
-        $deleted = wp_clear_scheduled_hook( self::ACTION_NAME_SCHEDULE_REFRESH_SITE, array( $id ) );
+        $deleted = wp_clear_scheduled_hook( self::ACTION_NAME_SCHEDULE_REFRESH_SITE, $event_args );
 
         // Check if deletion was successful.
         if ( ! $deleted ) {
@@ -420,5 +545,14 @@ class Api_Handler_Admin_Schedule_Refresh_Site extends Api_Handler_Admin implemen
      */
     public static function get_rest_endpoint_cron_status(): string {
         return self::get_formatted_rest_endpoint( self::ENDPOINT_PATH_CRON_STATUS, self::ENDPOINT_VERSION );
+    }
+
+    /**
+     * Method for getting the endpoint for a scheduled refresh that failed.
+     *
+     * @return string The endpoint.
+     */
+    public static function get_rest_endpoint_failure(): string {
+        return self::get_formatted_rest_endpoint( self::ENDPOINT_PATH_FAILURE, self::ENDPOINT_VERSION );
     }
 }

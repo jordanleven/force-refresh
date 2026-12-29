@@ -104,8 +104,16 @@ class Versions_Storage_Service {
 
         return ! Options_Storage_Service::get_use_static_file_polling()
             || self::sync_version_file()
-            || self::is_version_file_current()
-            || ! Version_File_Service::may_be_in_use();
+            || self::can_browsers_get_versions();
+    }
+
+    /**
+     * Whether browsers that read the version file get the saved versions, from the file or the REST API.
+     *
+     * @return bool
+     */
+    public static function can_browsers_get_versions(): bool {
+        return self::is_version_file_current() || ! Version_File_Service::may_be_in_use();
     }
 
     /**

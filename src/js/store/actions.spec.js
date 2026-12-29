@@ -1,5 +1,6 @@
 import {
   deleteScheduledRefresh,
+  dismissFailedScheduledRefresh,
   getScheduledRefreshes,
   markWhatsNewSeen,
   requestSiteRefresh,
@@ -11,6 +12,7 @@ import actions from './actions.js';
 // Mock the service module
 jest.mock('../services/admin/forceRefreshAdminService.js', () => ({
   deleteScheduledRefresh: jest.fn(),
+  dismissFailedScheduledRefresh: jest.fn(),
   getScheduledRefreshes: jest.fn(),
   markWhatsNewSeen: jest.fn(),
   requestPostRefreshByPostID: jest.fn(),
@@ -39,7 +41,7 @@ describe('Store Actions', () => {
 
   describe('requestRefreshSite', () => {
     it.each([
-      [1, 'accepts', { code: 201 }],
+      [2, 'accepts', { code: 201 }],
       [0, 'rejects', { code: 403, message: 'Cookie check failed' }],
       [0, 'does not answer', undefined],
     ])('returns the response and commits %i times when the server %s the request', async (commits, _, response) => {
@@ -54,6 +56,43 @@ describe('Store Actions', () => {
       requestSiteRefresh.mockResolvedValue({ code: 201, data: { last_site_refresh: 1777862400 } });
       await actions.requestRefreshSite({ commit });
       expect(commit).toHaveBeenCalledWith('SET_LAST_SITE_REFRESH', 1777862400);
+    });
+  });
+
+  describe('the scheduled refresh that failed', () => {
+    const failure = { code: 'refresh_not_saved', timestamp: 1777862400 };
+
+    it('is forgotten after a refresh that worked', async () => {
+      const commit = jest.fn();
+      requestSiteRefresh.mockResolvedValue({ code: 201 });
+      await actions.requestRefreshSite({ commit });
+      expect(commit).toHaveBeenCalledWith('SET_FAILED_SCHEDULED_REFRESH', null);
+    });
+
+    it('is updated with the list of scheduled refreshes', async () => {
+      const commit = jest.fn();
+      getScheduledRefreshes.mockResolvedValue({ code: 200, data: { failed_scheduled_refresh: failure } });
+      await actions.requestScheduledRefreshes({ commit });
+      expect(commit).toHaveBeenCalledWith('SET_FAILED_SCHEDULED_REFRESH', failure);
+    });
+
+    it.each([
+      [true, 1, { code: 202 }],
+      [false, 0, { code: 500 }],
+      [false, 0, undefined],
+    ])('dismissing it returns %s with %i commits for the response %j', async (success, commits, response) => {
+      const commit = jest.fn();
+      dismissFailedScheduledRefresh.mockResolvedValue(response);
+      await expect(actions.requestDismissFailedScheduledRefresh({ commit }, 1777862400)).resolves.toBe(success);
+      expect(dismissFailedScheduledRefresh).toHaveBeenCalledWith(1777862400);
+      expect(commit).toHaveBeenCalledTimes(commits);
+    });
+
+    it('shows a later one after dismissing it', async () => {
+      const commit = jest.fn();
+      dismissFailedScheduledRefresh.mockResolvedValue({ code: 202, data: { failed_scheduled_refresh: failure } });
+      await actions.requestDismissFailedScheduledRefresh({ commit }, 1777860000);
+      expect(commit).toHaveBeenCalledWith('SET_FAILED_SCHEDULED_REFRESH', failure);
     });
   });
 

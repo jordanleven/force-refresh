@@ -21,6 +21,7 @@ use JordanLeven\Plugins\ForceRefresh\Services\Eol_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Feature_Flag_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Options_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Refresh_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Scheduled_Refresh_Failure_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Whats_New_Service;
 
 // The name of the main admin JS file.
@@ -98,15 +99,16 @@ function get_refresh_options(): array {
  */
 function get_admin_api_endpoints(): array {
     return array(
-        'refreshSite'         => Api_Handler_Admin_Refresh_Site::get_rest_endpoint(),
-        'refreshPage'         => Api_Handler_Admin_Refresh_Page::get_rest_endpoint(),
-        'options'             => Api_Handler_Admin_Options::get_rest_endpoint(),
-        'debugging'           => Api_Handler_Admin_Debugging::get_rest_endpoint(),
-        'cronStatus'          => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint_cron_status(),
-        'scheduleRefreshSite' => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint(),
-        'debugEmail'          => Api_Handler_Admin_Debug_Email::get_rest_endpoint(),
-        'visitorCheck'        => Api_Handler_Admin_Visitor_Check::get_rest_endpoint(),
-        'whatsNew'            => Api_Handler_Admin_Whats_New::get_rest_endpoint(),
+        'refreshSite'            => Api_Handler_Admin_Refresh_Site::get_rest_endpoint(),
+        'refreshPage'            => Api_Handler_Admin_Refresh_Page::get_rest_endpoint(),
+        'options'                => Api_Handler_Admin_Options::get_rest_endpoint(),
+        'debugging'              => Api_Handler_Admin_Debugging::get_rest_endpoint(),
+        'cronStatus'             => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint_cron_status(),
+        'scheduleRefreshSite'    => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint(),
+        'failedScheduledRefresh' => Api_Handler_Admin_Schedule_Refresh_Site::get_rest_endpoint_failure(),
+        'debugEmail'             => Api_Handler_Admin_Debug_Email::get_rest_endpoint(),
+        'visitorCheck'           => Api_Handler_Admin_Visitor_Check::get_rest_endpoint(),
+        'whatsNew'               => Api_Handler_Admin_Whats_New::get_rest_endpoint(),
     );
 }
 
@@ -122,6 +124,7 @@ function get_localized_data(): array {
         'localData' => array(
             'siteId'                      => get_current_blog_id(),
             'scheduledRefreshes'          => Api_Handler_Admin_Schedule_Refresh_Site::get_scheduled_refreshes(),
+            'failedScheduledRefresh'      => Scheduled_Refresh_Failure_Service::get_failure(),
             'lastCronRun'                 => Api_Handler_Admin_Schedule_Refresh_Site::get_last_cron_run(),
             'lastSiteRefresh'             => Refresh_Service::get_last_site_refresh(),
             // Create a nonce for the user.

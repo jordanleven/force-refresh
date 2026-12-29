@@ -37,6 +37,7 @@ wp force-refresh status --format=json
 
 - A command that fails prints the reason and exits with a code other than 0, so a deploy script can stop on it. That includes a refresh that could not be saved, a refresh that browsers can't get because the static file could not be updated, a page that doesn't exist or isn't published, and a time in the past.
 - `schedule` reads the time in the site's time zone, unless the time includes its own, such as `2027-01-31T20:00:00Z`. It prints the exact time it understood. Refreshes that are already scheduled are kept.
+- A scheduled refresh that fails when it runs, for example because of a database error, is tried again up to three times, five minutes apart. Until then, it stays in the list of scheduled refreshes with the time of the next try. If the last try fails too, the Force Refresh page shows an error, and `status` shows the time as `failed_scheduled_refresh`.
 - Scheduled refreshes run on WordPress cron. If your site has little traffic, run `wp cron event run --due-now` from a real cron job so they go out on time.
 - Run the commands as the user your web server runs as. If the update method is Static file, a folder created by another user can stop refreshes from the admin page from reaching browsers.
 - On a multisite network, add `--url=<site>` to choose the site.
@@ -108,6 +109,7 @@ Minor versions can add commands, options and names, so ignore any you don't know
 | `site_version` | The site's current version, as text. It changes with every refresh of the whole site, and is `"0"` before the first one. |
 | `last_site_refresh` | When the whole site was last refreshed, or `null`. A refresh that browsers can't get doesn't count. |
 | `scheduled_refreshes` | A list of the times that are scheduled, with the next one first. The list is empty when nothing is scheduled. |
+| `failed_scheduled_refresh` | When the last scheduled refresh that failed was first tried, or `null`. It's `null` again after the site is refreshed, when visitors get the refresh after all because the static file was updated or removed, or when someone dismisses the error on the Force Refresh page. |
 | `last_cron_run` | When WordPress cron last ran, or `null`. |
 | `refresh_interval` | How often browsers check for a refresh, in seconds, as a number. |
 

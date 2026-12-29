@@ -34,12 +34,13 @@ class Refresh_Service {
      *
      * Only a refresh that browsers can get is recorded and counted.
      *
-     * @param string $source What requested the refresh, one of the SOURCE_* constants.
+     * @param string      $source  What requested the refresh, one of the SOURCE_* constants.
+     * @param string|null $version The version to use, for a refresh that is tried more than once.
      *
      * @return string|\WP_Error The new site version, or why browsers can't get it.
      */
-    public static function update_version_site( string $source = self::SOURCE_API ) {
-        $version = self::get_new_version();
+    public static function update_version_site( string $source = self::SOURCE_API, ?string $version = null ) {
+        $version = $version ?? self::get_new_version();
         $error   = self::get_error( Versions_Storage_Service::set_site_version( $version ) );
         if ( $error ) {
             return $error;

@@ -1,5 +1,6 @@
 export default {
   detectedCdn: ({ network }) => network.detectedCdn,
+  failedScheduledRefresh: ({ site }) => site.failedScheduledRefresh,
   featureFlags: ({ featureFlags }) => featureFlags,
   isDebugActive: ({ settings }) => settings.isDebugActive,
   isFeatureEnabled: ({ featureFlags }) => (flag) => Boolean(featureFlags?.[flag]),

@@ -1,5 +1,5 @@
 // Matches `Version_File_Service::ERROR_NOT_UPDATED`.
-const ERROR_STATIC_FILE_NOT_UPDATED = 'static_file_not_updated';
+export const ERROR_STATIC_FILE_NOT_UPDATED = 'static_file_not_updated';
 
 // Matches `Version_File_Service::ERROR_NOT_REMOVED`.
 const ERROR_STATIC_FILE_NOT_REMOVED = 'static_file_not_removed';

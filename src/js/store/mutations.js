@@ -10,6 +10,9 @@ export default {
   SET_DEBUG_MODE: (state, updatedDebugMode) => {
     state.settings.isDebugActive = updatedDebugMode;
   },
+  SET_FAILED_SCHEDULED_REFRESH: (state, failedScheduledRefresh) => {
+    state.site.failedScheduledRefresh = failedScheduledRefresh;
+  },
   SET_LAST_CRON_RUN: (state, lastCronRun) => {
     state.site.lastCronRun = lastCronRun;
   },

@@ -10,6 +10,7 @@ namespace JordanLeven\Plugins\ForceRefresh\Cli;
 use JordanLeven\Plugins\ForceRefresh\Api\Api_Handler_Admin_Schedule_Refresh_Site;
 use JordanLeven\Plugins\ForceRefresh\Services\Options_Storage_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Refresh_Service;
+use JordanLeven\Plugins\ForceRefresh\Services\Scheduled_Refresh_Failure_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Version_File_Service;
 use JordanLeven\Plugins\ForceRefresh\Services\Versions_Storage_Service;
 
@@ -139,19 +140,20 @@ class Cli_Command {
      *
      *     # Show the status.
      *     $ wp force-refresh status
-     *     +---------------------+-------------------------+
-     *     | Field               | Value                   |
-     *     +---------------------+-------------------------+
-     *     | site_version        | 1d2f0a6b                |
-     *     | last_site_refresh   | 2027-01-15 09:30:00 EST |
-     *     | scheduled_refreshes | 2027-01-31 15:00:00 EST |
-     *     | last_cron_run       | 2027-01-15 09:41:12 EST |
-     *     | refresh_interval    | 120                     |
-     *     +---------------------+-------------------------+
+     *     +--------------------------+-------------------------+
+     *     | Field                    | Value                   |
+     *     +--------------------------+-------------------------+
+     *     | site_version             | 1d2f0a6b                |
+     *     | last_site_refresh        | 2027-01-15 09:30:00 EST |
+     *     | scheduled_refreshes      | 2027-01-31 15:00:00 EST |
+     *     | failed_scheduled_refresh | None                    |
+     *     | last_cron_run            | 2027-01-15 09:41:12 EST |
+     *     | refresh_interval         | 120                     |
+     *     +--------------------------+-------------------------+
      *
      *     # Get the status for a script.
      *     $ wp force-refresh status --format=json
-     *     {"site_version":"1d2f0a6b","last_site_refresh":"2027-01-15T09:30:00-05:00","scheduled_refreshes":["2027-01-31T15:00:00-05:00"],"last_cron_run":"2027-01-15T09:41:12-05:00","refresh_interval":120}
+     *     {"site_version":"1d2f0a6b","last_site_refresh":"2027-01-15T09:30:00-05:00","scheduled_refreshes":["2027-01-31T15:00:00-05:00"],"failed_scheduled_refresh":null,"last_cron_run":"2027-01-15T09:41:12-05:00","refresh_interval":120}
      *
      * @param array $args       The positional arguments.
      * @param array $assoc_args The named arguments.
@@ -168,19 +170,23 @@ class Cli_Command {
             array_column( Api_Handler_Admin_Schedule_Refresh_Site::get_scheduled_refreshes(), 'timestamp' )
         );
 
+        $failure = Scheduled_Refresh_Failure_Service::get_failure();
+
         $status = array(
-            'site_version'        => Versions_Storage_Service::get_site_version(),
-            'last_site_refresh'   => $format_time( Refresh_Service::get_last_site_refresh() ),
-            'scheduled_refreshes' => array_map( $format_time, $scheduled_timestamps ),
-            'last_cron_run'       => $format_time( Api_Handler_Admin_Schedule_Refresh_Site::get_last_cron_run() ),
-            'refresh_interval'    => Options_Storage_Service::get_refresh_interval(),
+            'site_version'             => Versions_Storage_Service::get_site_version(),
+            'last_site_refresh'        => $format_time( Refresh_Service::get_last_site_refresh() ),
+            'scheduled_refreshes'      => array_map( $format_time, $scheduled_timestamps ),
+            'failed_scheduled_refresh' => $format_time( $failure['timestamp'] ?? null ),
+            'last_cron_run'            => $format_time( Api_Handler_Admin_Schedule_Refresh_Site::get_last_cron_run() ),
+            'refresh_interval'         => Options_Storage_Service::get_refresh_interval(),
         );
 
         if ( $is_table ) {
-            $status['last_site_refresh']   = $status['last_site_refresh'] ?? 'Never';
-            $status['last_cron_run']       = $status['last_cron_run'] ?? 'Never';
-            $status['scheduled_refreshes'] = implode( ', ', $status['scheduled_refreshes'] );
-            $status['scheduled_refreshes'] = '' === $status['scheduled_refreshes'] ? 'None' : $status['scheduled_refreshes'];
+            $status['last_site_refresh']        = $status['last_site_refresh'] ?? 'Never';
+            $status['last_cron_run']            = $status['last_cron_run'] ?? 'Never';
+            $status['failed_scheduled_refresh'] = $status['failed_scheduled_refresh'] ?? 'None';
+            $status['scheduled_refreshes']      = implode( ', ', $status['scheduled_refreshes'] );
+            $status['scheduled_refreshes']      = '' === $status['scheduled_refreshes'] ? 'None' : $status['scheduled_refreshes'];
         }
 
         $formatter = new \WP_CLI\Formatter( $assoc_args, array_keys( $status ) );

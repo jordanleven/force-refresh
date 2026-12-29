@@ -19,6 +19,8 @@ require_once __DIR__ . '/../../../includes/services/classes/class-options-storag
 require_once __DIR__ . '/../../../includes/services/classes/class-atomic-option-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-versions-storage-service.php';
 require_once __DIR__ . '/../../../includes/services/classes/class-refresh-counter-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-refresh-service.php';
+require_once __DIR__ . '/../../../includes/services/classes/class-scheduled-refresh-failure-service.php';
 require_once __DIR__ . '/../../../includes/api/classes/class-api-handler-admin-schedule-refresh-site.php';
 
 /**
@@ -217,6 +219,7 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      */
     public function testExecuteSiteRefreshSavesNewSiteVersion() {
         self::$mock_update_option_services->resetInvocationIndex();
+        self::$mock_update_option_services->set_return_value( true );
 
         ( new Api_Handler_Admin_Schedule_Refresh_Site() )->executeSiteRefresh( time() );
 

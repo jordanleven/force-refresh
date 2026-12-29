@@ -12,6 +12,7 @@ export default (localizedData) => ({
     useStaticFilePolling: localizedData.refreshOptions.useStaticFilePolling ?? false,
   },
   site: {
+    failedScheduledRefresh: localizedData.failedScheduledRefresh ?? null,
     isMultiSite: localizedData.isMultiSite,
     lastCronRun: localizedData.lastCronRun ?? null,
     lastSiteRefresh: localizedData.lastSiteRefresh ?? null,

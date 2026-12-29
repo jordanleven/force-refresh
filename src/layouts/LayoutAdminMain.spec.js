@@ -614,6 +614,64 @@ describe('the error when WordPress cannot update the static file', () => {
   });
 });
 
+describe('a scheduled refresh that failed', () => {
+  const mountWith = (failedScheduledRefresh) => shallowMount(LayoutAdminMain, {
+    global: buildVueTestGlobals({
+      mocks: { $t: (key, values) => (values ? `${key} ${Object.values(values).join(' ')}` : key) },
+      plugins: [createStore({
+        failedScheduledRefresh,
+        featureFlags: {},
+        refreshOptions: {},
+        scheduledRefreshes: [],
+        siteTimezone: 'America/New_York',
+        versions: { forceRefresh: { version: '3.2.1' }, php: {}, wordPress: {} },
+      })],
+    }),
+    props: { releaseNotes: {} },
+  });
+  const timestamp = Date.parse('2026-12-28T20:00:00Z') / 1000;
+  const findNotice = (wrapper) => wrapper.find('[data-test="failed-scheduled-refresh"]');
+
+  it.each([
+    ['refresh_not_saved', 'SCHEDULED_REFRESH_NOT_SAVED'],
+    ['static_file_not_updated', 'SCHEDULED_REFRESH_STATIC_FILE_FAILURE'],
+  ])('with the code %s shows %s and when, in the site\'s time zone', (code, message) => {
+    const wrapper = mountWith({ code, timestamp });
+    expect(findNotice(wrapper).attributes()).toMatchObject({
+      message: `ADMIN_NOTIFICATIONS.${message} December 28, 2026 3:00 PM Eastern Time`,
+      type: 'error',
+    });
+    wrapper.unmount();
+  });
+
+  it('shows nothing when none failed', () => {
+    const wrapper = mountWith(null);
+    expect(findNotice(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it.each([[true, 0], [false, 1]])('dismissing it with the result %s shows %i errors', async (success, errors) => {
+    const context = {
+      $t: (key) => key,
+      failedScheduledRefresh: { timestamp },
+      notificationMessageSetError: jest.fn(),
+      requestDismissFailedScheduledRefresh: jest.fn().mockResolvedValue(success),
+    };
+    await LayoutAdminMain.methods.dismissFailedScheduledRefresh.call(context);
+    expect(context.requestDismissFailedScheduledRefresh).toHaveBeenCalledWith(timestamp);
+    expect(context.notificationMessageSetError).toHaveBeenCalledTimes(errors);
+  });
+
+  it('is asked for again after saving settings, which can solve it', async () => {
+    const wrapper = mountWith({ code: 'static_file_not_updated', timestamp });
+    jest.spyOn(wrapper.vm, 'updateForceRefreshSettings').mockResolvedValue({ code: 201 });
+    const request = jest.spyOn(wrapper.vm, 'requestScheduledRefreshes').mockResolvedValue(true);
+    await wrapper.vm.updateOptions({});
+    expect(request).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+});
+
 describe('after a save that reloads the page', () => {
   const mountAt = (url) => {
     window.history.replaceState({}, '', url);

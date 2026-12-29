@@ -29,6 +29,11 @@ export const deleteScheduledRefresh = async (uuid) => {
   return apiClient.delete(`${adminEndpoints.scheduleRefreshSite}/${uuid}`);
 };
 
+export const dismissFailedScheduledRefresh = async (timestamp) => {
+  debug('Requesting to dismiss the failed scheduled refresh');
+  return apiClient.delete(`${adminEndpoints.failedScheduledRefresh}/${timestamp}`);
+};
+
 export const getCronStatus = async () => apiClient.get(adminEndpoints.cronStatus);
 
 export const getScheduledRefreshes = async () => apiClient.get(adminEndpoints.scheduleRefreshSite);
