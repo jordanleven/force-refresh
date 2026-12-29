@@ -31,11 +31,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
     /** @var Mocks\Mock_Update_Option */
     private static $mock_update_option;
 
-    /** @var Mocks\Mock_Current_Time */
-    private static $mock_current_time;
-
-    /** @var Mocks\Mock_WP_Hash */
-    private static $mock_wp_hash;
 
     /** @var Mocks\Mock_Wp_Upload_Dir */
     private static $mock_wp_upload_dir;
@@ -55,8 +50,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
 
         self::$mock_get_option     = new Mocks\Mock_Get_Option( __NAMESPACE__ );
         self::$mock_update_option  = new Mocks\Mock_Update_Option( __NAMESPACE__ );
-        self::$mock_current_time   = new Mocks\Mock_Current_Time( __NAMESPACE__ );
-        self::$mock_wp_hash        = new Mocks\Mock_WP_Hash( __NAMESPACE__ );
         self::$mock_wp_upload_dir  = new Mocks\Mock_Wp_Upload_Dir( __NAMESPACE__ );
         self::$mock_wp_mkdir_p     = new Mocks\Mock_Wp_Mkdir_P( __NAMESPACE__ );
         self::$mock_wp_json_encode = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
@@ -82,8 +75,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
             array(
                 self::$mock_get_option,
                 self::$mock_update_option,
-                self::$mock_current_time,
-                self::$mock_wp_hash,
                 self::$mock_wp_upload_dir,
                 self::$mock_wp_mkdir_p,
                 self::$mock_wp_json_encode,
@@ -110,7 +101,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
      * set_new_site_version returns a non-empty version string.
      */
     public function testSetNewSiteVersionReturnsVersion(): void {
-        self::$mock_current_time->set_return_value( '2024-01-01 00:00:00' );
         self::$mock_get_option->set_option_value( 'force_refresh_refresh_count_site', 0 );
 
         $version = Refresh_Service::update_version_site();
@@ -124,7 +114,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
      * The counter increment is the last update_option call made by the method.
      */
     public function testSetNewSiteVersionIncrementsCounter(): void {
-        self::$mock_current_time->set_return_value( '2024-01-01 00:00:00' );
         self::$mock_get_option->set_option_value( 'force_refresh_refresh_count_site', 3 );
 
         Refresh_Service::update_version_site();
@@ -138,7 +127,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
      * set_new_page_version returns a non-empty version string.
      */
     public function testSetNewPageVersionReturnsVersion(): void {
-        self::$mock_current_time->set_return_value( '2024-01-01 00:00:00' );
         self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array() );
         self::$mock_get_option->set_option_value( 'force_refresh_refresh_count_page', array() );
 
@@ -153,7 +141,6 @@ final class RefreshServiceTest extends Mocked_Service_Test_Case {
      * The counter increment is the last update_option call made by the method.
      */
     public function testSetNewPageVersionIncrementsCounter(): void {
-        self::$mock_current_time->set_return_value( '2024-01-01 00:00:00' );
         self::$mock_get_option->set_option_value( 'force_refresh_page_versions', array() );
         self::$mock_get_option->set_option_value(
             'force_refresh_refresh_count_page',

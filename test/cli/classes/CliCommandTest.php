@@ -77,11 +77,9 @@ final class CliCommandTest extends TestCase {
         $implementations = array(
             self::NAMESPACE_SERVICES => array(
                 'add_option'    => $set_option,
-                'current_time'  => fn () => '2027-01-15 09:30:00',
                 'delete_option' => $delete_option,
                 'get_option'    => $get_option,
                 'update_option' => $set_option,
-                'wp_hash'       => fn () => 'abcdef1234567890',
                 'wp_json_encode' => fn ( $data ) => json_encode( $data ),
                 'wp_mkdir_p'    => fn () => false,
                 'wp_upload_dir' => fn () => array( 'basedir' => self::$uploads_dir ),
@@ -155,7 +153,7 @@ final class CliCommandTest extends TestCase {
     public function testSiteRefreshesTheSite(): void {
         ( new Cli_Command() )->site();
 
-        $this->assertSame( 'abcdef12', self::$options['force_refresh_current_site_version'] );
+        $this->assertMatchesRegularExpression( '/^[0-9a-f]{8}$/', self::$options['force_refresh_current_site_version'] );
         $this->assertArrayHasKey( 'force_refresh_last_site_refresh', self::$options );
         $this->assertSame( array( 'You\'ve successfully requested all browsers to refresh.' ), \WP_CLI::$successes );
     }
@@ -167,7 +165,7 @@ final class CliCommandTest extends TestCase {
     public function testPageRefreshesAPublishedPage( string $id_or_url ): void {
         ( new Cli_Command() )->page( array( $id_or_url ) );
 
-        $this->assertSame( array( '7' => 'abcdef12' ), self::$options['force_refresh_page_versions'] );
+        $this->assertSame( array( 7 ), array_keys( self::$options['force_refresh_page_versions'] ) );
         $this->assertSame(
             array( 'You\'ve successfully requested all browsers to refresh https://example.com/page-7/' ),
             \WP_CLI::$successes

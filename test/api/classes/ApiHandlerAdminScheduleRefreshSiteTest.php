@@ -31,20 +31,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
     const SERVICES_NAMESPACE = 'JordanLeven\\Plugins\\ForceRefresh\\Services';
 
     /**
-     * Mock for `current_time` in the services namespace.
-     *
-     * @var Mocks\Mock_Current_Time
-     */
-    private static $mock_current_time;
-
-    /**
-     * Mock for `wp_hash` in the services namespace.
-     *
-     * @var Mocks\Mock_WP_Hash
-     */
-    private static $mock_wp_hash;
-
-    /**
      * Mock for `get_option` in the API namespace.
      *
      * @var Mocks\Mock_Get_Option
@@ -155,8 +141,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      * @return void
      */
     public static function setUpBeforeClass(): void {
-        self::$mock_current_time             = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
-        self::$mock_wp_hash                  = new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE );
         self::$mock_get_option               = new Mocks\Mock_Get_Option( __NAMESPACE__ );
         self::$mock_wp_schedule_single_event = new Mocks\Mock_Wp_Schedule_Single_Event( __NAMESPACE__ );
         self::$mock_wp_clear_scheduled_hook  = new Mocks\Mock_Wp_Clear_Scheduled_Hook( __NAMESPACE__ );
@@ -189,8 +173,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      * @return void
      */
     public static function tearDownAfterClass(): void {
-        self::$mock_current_time->disable();
-        self::$mock_wp_hash->disable();
         self::$mock_get_option->disable();
         self::$mock_wp_schedule_single_event->disable();
         self::$mock_wp_clear_scheduled_hook->disable();
@@ -233,7 +215,6 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      * Test that executeSiteRefresh saves a new site version.
      */
     public function testExecuteSiteRefreshSavesNewSiteVersion() {
-        self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
         self::$mock_update_option_services->resetInvocationIndex();
 
         ( new Api_Handler_Admin_Schedule_Refresh_Site() )->executeSiteRefresh( time() );

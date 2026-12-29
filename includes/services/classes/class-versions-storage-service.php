@@ -211,18 +211,14 @@ class Versions_Storage_Service {
     }
 
     /**
-     * Method to retrieve a hash that can be used as the version. This function will
-     * deliver a unique ID that can be used to identify a unique version of a site, page,
-     * or post.
+     * Get a new version for the site, a page or a post.
      *
-     * @return  string  The unique version ID
+     * It's random, since a version made from the time is the same for two refreshes at once. A page
+     * that loaded between them would then miss the second one.
+     *
+     * @return string Eight hexadecimal characters.
      */
     public static function get_new_version(): string {
-        $time              = current_time( 'mysql' );
-        $site_version_hash = wp_hash( $time );
-        // Get the first eight characters (the chance of having a duplicate hash from
-        // the first 8 characters is low).
-        $site_version = substr( $site_version_hash, 0, 8 );
-        return $site_version;
+        return bin2hex( random_bytes( 4 ) );
     }
 }

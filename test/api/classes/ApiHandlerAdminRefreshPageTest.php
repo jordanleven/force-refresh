@@ -49,20 +49,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     private static $mock_wp_json_encode;
 
     /**
-     * Mock for `current_time` in the services namespace.
-     *
-     * @var Mocks\Mock_Current_Time
-     */
-    private static $mock_current_time;
-
-    /**
-     * Mock for `wp_hash` in the services namespace.
-     *
-     * @var Mocks\Mock_WP_Hash
-     */
-    private static $mock_wp_hash;
-
-    /**
      * Mock for `update_option` in the services namespace.
      *
      * @var Mocks\Mock_Update_Option
@@ -133,8 +119,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     public static function setUpBeforeClass(): void {
         self::$mock_status_header             = new Mocks\Mock_Status_Header( __NAMESPACE__ );
         self::$mock_wp_json_encode            = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
-        self::$mock_current_time              = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
-        self::$mock_wp_hash                   = new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE );
         self::$mock_update_option_services    = new Mocks\Mock_Update_Option( self::SERVICES_NAMESPACE );
         self::$mock_get_option_services       = new Mocks\Mock_Get_Option( self::SERVICES_NAMESPACE );
         self::$mock_register_rest_route       = new Mocks\Mock_Register_Rest_Route( __NAMESPACE__ );
@@ -173,8 +157,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     public static function tearDownAfterClass(): void {
         self::$mock_status_header->disable();
         self::$mock_wp_json_encode->disable();
-        self::$mock_current_time->disable();
-        self::$mock_wp_hash->disable();
         self::$mock_update_option_services->disable();
         self::$mock_get_option_services->disable();
         self::$mock_register_rest_route->disable();
@@ -202,7 +184,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
      */
     public function testRefreshPageSavesPageVersion() {
         $post_id = 42;
-        self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
         self::$mock_update_option_services->resetInvocationIndex();
         self::$mock_get_option_services->set_return_value( 120 );
 
@@ -222,7 +203,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
      * Test that refresh_page returns a 201 response.
      */
     public function testRefreshPageReturns201Response() {
-        self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
         self::$mock_get_option_services->set_return_value( 120 );
 
         $request = new \WP_REST_Request();
@@ -239,7 +219,6 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
     public function testRefreshPageIncludesCorrectDataInResponse() {
         $post_id          = 99;
         $refresh_interval = 60;
-        self::$mock_current_time->set_return_value( '1984' );
         self::$mock_get_option_services->set_return_value( $refresh_interval );
 
         $request = new \WP_REST_Request();
@@ -249,7 +228,7 @@ final class ApiHandlerAdminRefreshPageTest extends TestCase {
         $data     = $response->get_data();
 
         $this->assertEquals( $post_id, $data['data']['page_id'] );
-        $this->assertEquals( 'hash-198', $data['data']['new_page_version'] );
+        $this->assertMatchesRegularExpression( '/^[0-9a-f]{8}$/', $data['data']['new_page_version'] );
         $this->assertEquals( $refresh_interval, $data['data']['refresh_interval'] );
     }
 

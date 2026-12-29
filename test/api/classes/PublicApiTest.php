@@ -56,7 +56,6 @@ final class PublicApiTest extends TestCase {
             'get_option'    => new Mocks\Mock_Get_Option( self::SERVICES_NAMESPACE ),
             'update_option' => new Mocks\Mock_Update_Option( self::SERVICES_NAMESPACE ),
             'current_time'  => new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE ),
-            'wp_hash'       => new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE ),
             'wp_upload_dir' => new Mocks\Mock_Wp_Upload_Dir( self::SERVICES_NAMESPACE ),
         );
         $this->mocks['get_option']->set_return_value( false );

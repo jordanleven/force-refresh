@@ -49,20 +49,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
     private static $mock_wp_json_encode;
 
     /**
-     * Mock for `current_time` in the services namespace.
-     *
-     * @var Mocks\Mock_Current_Time
-     */
-    private static $mock_current_time;
-
-    /**
-     * Mock for `wp_hash` in the services namespace.
-     *
-     * @var Mocks\Mock_WP_Hash
-     */
-    private static $mock_wp_hash;
-
-    /**
      * Mock for `register_rest_route`.
      *
      * @var Mocks\Mock_Register_Rest_Route
@@ -126,8 +112,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
     public static function setUpBeforeClass(): void {
         self::$mock_status_header          = new Mocks\Mock_Status_Header( __NAMESPACE__ );
         self::$mock_wp_json_encode         = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
-        self::$mock_current_time           = new Mocks\Mock_Current_Time( self::SERVICES_NAMESPACE );
-        self::$mock_wp_hash                = new Mocks\Mock_WP_Hash( self::SERVICES_NAMESPACE );
         self::$mock_register_rest_route    = new Mocks\Mock_Register_Rest_Route( __NAMESPACE__ );
         self::$mock_get_current_blog_id    = new Mocks\Mock_Get_Current_Blog_Id( __NAMESPACE__ );
         self::$mock_get_rest_url           = new Mocks\Mock_Get_Rest_Url( __NAMESPACE__ );
@@ -165,8 +149,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
     public static function tearDownAfterClass(): void {
         self::$mock_status_header->disable();
         self::$mock_wp_json_encode->disable();
-        self::$mock_current_time->disable();
-        self::$mock_wp_hash->disable();
         self::$mock_register_rest_route->disable();
         self::$mock_get_current_blog_id->disable();
         self::$mock_get_rest_url->disable();
@@ -192,7 +174,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
      * Test that refresh_site generates a new site version and saves it.
      */
     public function testRefreshSiteSavesSiteVersion() {
-        self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
         self::$mock_update_option_services->resetInvocationIndex();
 
         ob_start();
@@ -206,7 +187,6 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
      * Test that refresh_site returns a 201 response.
      */
     public function testRefreshSiteReturns201Response() {
-        self::$mock_current_time->set_return_value( '2007-06-29 18:00:00' );
 
         $response = ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
 
@@ -217,13 +197,12 @@ final class ApiHandlerAdminRefreshSiteTest extends TestCase {
      * Test that refresh_site returns the new site version in the response.
      */
     public function testRefreshSiteReturnsNewVersionInResponse() {
-        self::$mock_current_time->set_return_value( '1984' );
 
         $response = ( new Api_Handler_Admin_Refresh_Site() )->refresh_site();
         $data     = $response->get_data();
 
         $this->assertArrayHasKey( 'new_site_version', $data['data'] );
-        $this->assertEquals( 'hash-198', $data['data']['new_site_version'] );
+        $this->assertMatchesRegularExpression( '/^[0-9a-f]{8}$/', $data['data']['new_site_version'] );
     }
 
     /**

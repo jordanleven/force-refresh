@@ -42,20 +42,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     private static $mock_update_option;
 
     /**
-     * Our store for the mock of `current_time`.
-     *
-     * @var Mock
-     */
-    private static $mock_current_time;
-
-    /**
-     * Our store for the mock of `wp_hash`.
-     *
-     * @var Mock
-     */
-    private static $mock_wp_hash;
-
-    /**
      * Mock for `wp_upload_dir`.
      *
      * @var Mocks\Mock_Wp_Upload_Dir
@@ -96,8 +82,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
         self::$mock_get_option     = new Mocks\Mock_Get_Option( __NAMESPACE__ );
         self::$mock_delete_option  = new Mocks\Mock_Delete_Option( __NAMESPACE__ );
         self::$mock_update_option  = new Mocks\Mock_Update_Option( __NAMESPACE__ );
-        self::$mock_current_time   = new Mocks\Mock_Current_Time( __NAMESPACE__ );
-        self::$mock_wp_hash        = new Mocks\Mock_WP_Hash( __NAMESPACE__ );
         self::$mock_wp_upload_dir  = new Mocks\Mock_Wp_Upload_Dir( __NAMESPACE__ );
         self::$mock_wp_mkdir_p     = new Mocks\Mock_Wp_Mkdir_P( __NAMESPACE__ );
         self::$mock_wp_json_encode = new Mocks\Mock_Wp_Json_Encode( __NAMESPACE__ );
@@ -144,8 +128,6 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
                 self::$mock_get_option,
                 self::$mock_delete_option,
                 self::$mock_update_option,
-                self::$mock_current_time,
-                self::$mock_wp_hash,
                 self::$mock_wp_upload_dir,
                 self::$mock_wp_mkdir_p,
                 self::$mock_wp_json_encode,
@@ -387,14 +369,16 @@ final class VersionsStorageServiceTest extends Mocked_Service_Test_Case {
     }
 
     /**
-     * Returns a truncated and hashed version of the time.
+     * Refreshes within the same second get their own versions, in the format versions always had.
      */
-    public function testGetNewVersion() {
-        self::$mock_current_time->set_return_value( '1984' );
+    public function testGetNewVersionIsDifferentEachTime() {
+        $versions = array();
+        for ( $i = 0; $i < 20; $i++ ) {
+            $versions[] = Versions_Storage_Service::get_new_version();
+        }
 
-        $new_version = Versions_Storage_Service::get_new_version();
-
-        $this->assertEquals( 'hash-198', $new_version );
+        $this->assertSame( $versions, array_unique( $versions ) );
+        $this->assertSame( $versions, preg_grep( '/^[0-9a-f]{8}$/', $versions ) );
     }
 
     // -------------------------------------------------------------------------
