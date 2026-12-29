@@ -119,7 +119,7 @@ import {
 import AdminScheduleRefresh from '@/components/AdminScheduleRefresh/AdminScheduleRefresh.vue';
 import AdminTroubleshooting from '@/components/AdminTroubleshooting/AdminTroubleshooting.vue';
 import { versionSatisfies, getSanitizedVersion, isDevelopmentVersion } from '@/js/admin/compare-versions.js';
-import { isStaticFileError, isSuccess } from '@/js/utilities/apiResponse.js';
+import { isStaticFileError, isStaticFileLeftBehind, isSuccess } from '@/js/utilities/apiResponse.js';
 
 const LAST_REFRESH_RETRY_IN_MILLISECONDS = 5000;
 
@@ -372,6 +372,8 @@ export default {
       if (isSuccess(response) && isStaticFileError(response)) {
         // Reloading the page for the menu bar option would hide this, so that waits for the next save.
         this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_WARNING'), 'warning');
+      } else if (isSuccess(response) && isStaticFileLeftBehind(response)) {
+        this.notificationMessageSet(this.$t('ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_NOT_REMOVED'), 'warning');
       } else if (isSuccess(response)) {
         // If we've updated the menu bar option, we need to manually reload the page in order
         // to have the menu item rerendered server side

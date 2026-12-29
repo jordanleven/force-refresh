@@ -594,6 +594,14 @@ describe('the error when WordPress cannot update the static file', () => {
     expect(context.notificationMessageSetSuccess).not.toHaveBeenCalled();
   });
 
+  it('is a warning when the old static file stays behind', async () => {
+    const context = await call('updateOptions', { code: 201, data: { code: 'static_file_not_removed' } });
+    expect(context.notificationMessageSet.mock.calls).toEqual([
+      ['ADMIN_NOTIFICATIONS.SITE_SETTINGS_STATIC_FILE_NOT_REMOVED', 'warning'],
+    ]);
+    expect(context.notificationMessageSetSuccess).not.toHaveBeenCalled();
+  });
+
   it('keeps a changed menu bar option for the next save, since the warning skips the reload', async () => {
     const context = await call('updateOptions', { ...staticFileError, code: 201 }, { showRefreshInMenuBar: true });
     expect(context.isMenuBarOutdated).toBe(true);

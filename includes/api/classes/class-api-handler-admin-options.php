@@ -81,8 +81,14 @@ class Api_Handler_Admin_Options extends Api_Handler_Admin implements Api_Handler
             Options_Storage_Service::set_option_refresh_interval( $refresh_interval );
         }
 
-        if ( null !== $use_static_file_polling ) {
-            Options_Storage_Service::set_use_static_file_polling( (bool) $use_static_file_polling );
+        if ( null !== $use_static_file_polling
+            && ! Options_Storage_Service::set_use_static_file_polling( (bool) $use_static_file_polling )
+        ) {
+            return $this->return_api_response(
+                \WP_Http::CREATED,
+                'The options were saved, but the old static file could not be removed. Pages that are already open keep reading it, so they miss refreshes until they are reloaded. Make the force-refresh folder in the uploads folder writable for the web server, then save the options again.',
+                array( 'code' => Version_File_Service::ERROR_NOT_REMOVED )
+            );
         }
 
         // Only now do refreshes update the file, so this adds one that was saved since the check above.

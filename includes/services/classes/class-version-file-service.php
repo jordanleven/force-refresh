@@ -25,6 +25,11 @@ class Version_File_Service {
     const ERROR_NOT_UPDATED = 'static_file_not_updated';
 
     /**
+     * The error code when browsers keep reading a file that is no longer used. The admin scripts check for it.
+     */
+    const ERROR_NOT_REMOVED = 'static_file_not_removed';
+
+    /**
      * How old a temporary file must be, in seconds, before it's treated as left behind by a write that stopped.
      */
     const STALE_TEMPORARY_FILE_AGE = MINUTE_IN_SECONDS;
@@ -131,21 +136,22 @@ class Version_File_Service {
     }
 
     /**
-     * Delete the version file from disk.
+     * Delete the version file from disk, or make browsers ignore it.
      *
      * Safe to call when the file does not exist — no error is raised.
      *
-     * @return void
+     * @return bool False when browsers may keep reading the file.
      */
-    public static function delete(): void {
+    public static function delete(): bool {
         $filesystem = self::get_filesystem();
         $path       = self::get_file_path();
 
-        if ( ! $filesystem->exists( $path ) ) {
-            return;
+        if ( $filesystem->exists( $path ) && ! $filesystem->delete( $path ) ) {
+            // The file itself can be writable when its directory isn't. Without versions in it, browsers use the REST API.
+            $filesystem->put_contents( $path, 'null', fileperms( $path ) & 0777 );
         }
 
-        $filesystem->delete( $path );
+        return ! self::may_be_in_use();
     }
 
     /**

@@ -16,6 +16,7 @@
     "SITE_REFRESHED_SUCCESS": "You've successfully refreshed your site. All connected browsers will refresh within {refreshIntervalValue} {refreshIntervalUnit}.",
     "SITE_SETTINGS_STATIC_FILE_FAILURE": "Your settings weren't saved because WordPress can't write the static file. Make your uploads folder, and the \"force-refresh\" folder in it, writable (your host can help), or choose WordPress API as the update method.",
     "SITE_SETTINGS_STATIC_FILE_WARNING": "Your settings were saved, but visitors won't get your refreshes because WordPress can't update the static file. Make the \"force-refresh\" folder in your uploads folder writable (your host can help), then refresh again.",
+    "SITE_SETTINGS_STATIC_FILE_NOT_REMOVED": "Your settings were saved, but WordPress couldn't remove the old static file. Pages that visitors already have open will miss your refreshes until they reload them. Make the \"force-refresh\" folder in your uploads folder writable (your host can help), then save your settings again.",
     "SITE_SETTINGS_UPDATED_FAILURE": "There was an issue updating your settings. Please try again.",
     "SITE_SETTINGS_UPDATED_SUCCESS": "You've successfully updated settings for Force Refresh."
   },

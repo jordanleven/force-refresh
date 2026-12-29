@@ -360,4 +360,29 @@ final class ApiHandlerAdminOptionsTest extends TestCase {
         $this->assertEquals( 201, $response->get_status() );
         $this->assertSame( '{"site":"second"}', file_get_contents( $upload_dir['basedir'] . '/force-refresh/version.json' ) );
     }
+
+    /**
+     * Test that switching to the WordPress API is saved, with a warning when browsers keep reading the old file.
+     */
+    public function testSaveOptionsWarnsAboutAnOldStaticFile() {
+        $upload_dir = $this->create_outdated_version_file();
+        self::$mock_wp_upload_dir->set_return_value( $upload_dir );
+        self::$mock_update_option->resetInvocationIndex();
+
+        $request = new \WP_REST_Request();
+        $request->set_param( 'use_static_file_polling', false );
+        $response = ( new Api_Handler_Admin_Options() )->save_options( $request );
+
+        $this->assertEquals( 201, $response->get_status() );
+        $this->assertSame( array( 'code' => 'static_file_not_removed' ), $response->get_data()['data'] );
+        $this->assertStringStartsWith( 'The options were saved, but the old static file could not be removed', $response->get_data()['message'] );
+        $this->assertSame( array( 'force_refresh_use_static_file_polling', false ), self::$mock_update_option->get_invocation_arguments( 0 ) );
+
+        // Saving again removes it once the folder is writable.
+        chmod( $upload_dir['basedir'] . '/force-refresh', 0755 );
+        $response = ( new Api_Handler_Admin_Options() )->save_options( $request );
+
+        $this->assertStringStartsWith( 'You\'ve successfully updated', $response->get_data()['message'] );
+        $this->assertFileDoesNotExist( $upload_dir['basedir'] . '/force-refresh/version.json' );
+    }
 }

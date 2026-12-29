@@ -117,13 +117,11 @@ class Options_Storage_Service {
      *
      * @param bool $enabled Whether static file polling should be enabled.
      *
-     * @return void
+     * @return bool False when it's disabled, but browsers may keep reading the version file.
      */
-    public static function set_use_static_file_polling( bool $enabled ): void {
+    public static function set_use_static_file_polling( bool $enabled ): bool {
         update_option( self::OPTION_STATIC_FILE_POLLING, $enabled );
 
-        if ( ! $enabled ) {
-            Version_File_Service::delete();
-        }
+        return $enabled || Version_File_Service::delete();
     }
 }

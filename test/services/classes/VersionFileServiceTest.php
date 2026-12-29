@@ -380,7 +380,7 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
         $this->write_file_directly( array( 'site' => 'abc12345' ) );
         $this->assertFileExists( self::get_expected_file_path() );
 
-        Version_File_Service::delete();
+        $this->assertTrue( Version_File_Service::delete() );
 
         $this->assertFileDoesNotExist( self::get_expected_file_path() );
     }
@@ -392,9 +392,38 @@ final class VersionFileServiceTest extends Mocked_Service_Test_Case {
         $this->assertFileDoesNotExist( self::get_expected_file_path() );
 
         // Should not throw.
-        Version_File_Service::delete();
+        $this->assertTrue( Version_File_Service::delete() );
 
         $this->assertFileDoesNotExist( self::get_expected_file_path() );
+    }
+
+    /**
+     * A file that can't be deleted but can be written no longer has versions, so browsers use the REST API.
+     */
+    public function testDeleteEmptiesAFileThatCannotBeDeleted(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        chmod( self::get_expected_dir_path(), 0555 );
+
+        $this->assertTrue( Version_File_Service::delete() );
+
+        $this->assertFileExists( self::get_expected_file_path() );
+        $this->assertFalse( Version_File_Service::may_be_in_use() );
+
+        // Turning the static file on again still works.
+        $this->assertTrue( Version_File_Service::write( array( 'site' => 'new' ) ) );
+        $this->assertSame( array( 'site' => 'new' ), Version_File_Service::read() );
+    }
+
+    /**
+     * Says so when browsers keep reading the old file.
+     */
+    public function testDeleteReportsAFileThatStaysInUse(): void {
+        $this->write_file_directly( array( 'site' => 'old' ) );
+        chmod( self::get_expected_file_path(), 0444 );
+        chmod( self::get_expected_dir_path(), 0555 );
+
+        $this->assertFalse( Version_File_Service::delete() );
+        $this->assertSame( array( 'site' => 'old' ), Version_File_Service::read() );
     }
 
     // -------------------------------------------------------------------------
