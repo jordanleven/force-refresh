@@ -1,9 +1,10 @@
 <template>
-  <Tooltip :content="tooltip">
+  <Tooltip v-slot="{ describedBy }" :content="tooltip" :is-trigger-interactive="!!href">
     <component
       :is="componentTag"
       :class="componentClass"
       :href="componentHref"
+      :aria-describedby="describedBy"
     >
       <Icon class="admin-header-badge__icon" :name="icon" />
       <span class="admin-header-badge__label">{{ label }}</span>

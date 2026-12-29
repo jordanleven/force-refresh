@@ -2,7 +2,13 @@
   <BaseDescriptiveList>
     <template #term>
       <div class="plugin-versions__label">
-        <BaseTooltip :content="versionTooltipContent">
+        <!-- Below the icon, the tooltip would block the next row's icon. -->
+        <BaseTooltip
+          class="plugin-versions__status"
+          :content="versionTooltipContent"
+          is-trigger-icon
+          placement="right"
+        >
           <span class="status-indicator" :class="statusClass">
             <Icon :name="statusIcon" />
           </span>
@@ -122,6 +128,10 @@ export default {
   color: var.$text-primary;
 }
 
+.plugin-versions__status {
+  margin-right: 0.25rem;
+}
+
 .plugin-versions__version {
   color: var.$text-secondary;
 }
@@ -131,7 +141,6 @@ export default {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-right: 0.25rem;
   width: 0.875rem;
   height: 0.875rem;
   border-radius: 50%;

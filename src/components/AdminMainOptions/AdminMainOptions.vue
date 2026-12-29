@@ -55,12 +55,13 @@
             <Icon class="advanced-options__chevron" name="chevron-right" /> {{ $t('REDESIGN.ADVANCED') }}
           </summary>
           <div class="option-group">
-            <label for="use-static-file-polling">
-              {{ $t('ADMIN_SETTINGS.OPTION_UPDATE_METHOD') }}
-              <BaseTooltip :content="staticFilePollingTooltip">
-                <Icon class="option-group__info-icon" name="circle-info" />
+            <!-- The tooltip stays outside the label, or its text would become part of the select's name. -->
+            <div class="option-group__label">
+              <label for="use-static-file-polling">{{ $t('ADMIN_SETTINGS.OPTION_UPDATE_METHOD') }}</label>
+              <BaseTooltip class="option-group__info" :content="staticFilePollingTooltip" is-trigger-icon>
+                <Icon name="circle-info" />
               </BaseTooltip>
-            </label>
+            </div>
             <select
               id="use-static-file-polling"
               v-model="optionSelectedUseStaticFilePolling"
@@ -345,8 +346,19 @@ export default {
   cursor: pointer;
 }
 
-.option-group__info-icon {
-  margin-left: 4px;
+.option-group__label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  font-size: 13.5px;
+}
+
+.option-group .option-group__label label {
+  flex: 0 1 auto;
+}
+
+.option-group .option-group__info {
+  margin-left: 8px;
   color: #86868b;
 }
 

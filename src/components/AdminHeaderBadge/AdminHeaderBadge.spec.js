@@ -4,7 +4,7 @@ import AdminHeaderBadge from './AdminHeaderBadge.vue';
 // Render the slot so we can inspect the badge element inside
 const TooltipStub = {
   name: 'BaseTooltip',
-  props: ['content'],
+  props: ['content', 'isTriggerInteractive'],
   template: '<div><slot /></div>',
 };
 
@@ -82,6 +82,15 @@ describe('Admin header badge', () => {
       const wrapper = getWrapper();
 
       expect(wrapper.findComponent(TooltipStub).props('content')).toBeFalsy();
+    });
+
+    it.each([
+      ['/wp-admin/plugins.php', true],
+      [undefined, false],
+    ])('tells the Tooltip component whether the badge is a link (%p)', (href, expected) => {
+      const wrapper = getWrapper({ href, tooltip: 'Some tooltip' });
+
+      expect(wrapper.findComponent(TooltipStub).props('isTriggerInteractive')).toBe(expected);
     });
   });
 });

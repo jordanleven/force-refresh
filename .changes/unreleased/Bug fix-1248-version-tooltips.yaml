@@ -1,0 +1,3 @@
+kind: Bug fix
+body: Fix an issue where the explanations next to the versions in Troubleshooting, and in other tooltips, only opened with a mouse. You can now open them with the keyboard or a tap and close them with Escape, and screen readers read them.
+time: 2026-12-28T22:20:00.000000-05:00
