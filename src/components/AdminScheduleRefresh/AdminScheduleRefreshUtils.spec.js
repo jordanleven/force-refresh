@@ -4,6 +4,8 @@ import {
   formatScheduledTime,
 } from './AdminScheduleRefreshUtils.js';
 
+const getDateInTenYears = () => new Date(new Date().getFullYear() + 10, 0, 1);
+
 describe('AdminScheduleRefreshUtils', () => {
   describe('filterAvailableDates', () => {
     it('disables yesterday', () => {
@@ -27,7 +29,7 @@ describe('AdminScheduleRefreshUtils', () => {
     });
 
     it('allows a date well in the future', () => {
-      expect(filterAvailableDates(new Date('2099-12-31'))).toBe(false);
+      expect(filterAvailableDates(getDateInTenYears())).toBe(false);
     });
 
     it('disables the previous day relative to the given time', () => {
@@ -69,7 +71,7 @@ describe('AdminScheduleRefreshUtils', () => {
     });
 
     it('allows a time far in the future', () => {
-      expect(filterAvailableTimes(new Date('2099-12-31T23:59:00'))).toBe(false);
+      expect(filterAvailableTimes(getDateInTenYears())).toBe(false);
     });
   });
 

@@ -13,7 +13,7 @@ import TroubleshootingVersions from './TroubleshootingVersions.vue';
 library.add(faCheck, faInfo, faExclamation, faExclamationTriangle);
 
 const PAST_DATE = '2020-01-01';
-const FUTURE_DATE = '2099-01-01';
+const FUTURE_DATE = `${new Date().getFullYear() + 10}-01-01`;
 
 const getWrapper = (props = {}) => shallowMount(TroubleshootingVersions, {
   global: buildVueTestGlobals({

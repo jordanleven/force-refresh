@@ -408,11 +408,10 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
         self::$mock_wp_schedule_single_event->resetInvocationIndex();
         self::$mock_wp_generate_uuid4->set_return_value( 'test-uuid-5678' );
 
-        $timestamp          = '2026-12-31 12:00:00';
-        $expected_unix_time = strtotime( $timestamp );
+        $expected_unix_time = strtotime( '+1 day' );
 
         $request = new \WP_REST_Request();
-        $request->set_param( 'schedule_refresh_timestamp', $timestamp );
+        $request->set_param( 'schedule_refresh_timestamp', gmdate( 'c', $expected_unix_time ) );
 
         ( new Api_Handler_Admin_Schedule_Refresh_Site() )->schedule_refresh_site( $request );
 
@@ -427,7 +426,7 @@ final class ApiHandlerAdminScheduleRefreshSiteTest extends TestCase {
      */
     public function testScheduleRefreshSiteReturns201Response() {
         $request = new \WP_REST_Request();
-        $request->set_param( 'schedule_refresh_timestamp', '2026-12-31 12:00:00' );
+        $request->set_param( 'schedule_refresh_timestamp', gmdate( 'c', strtotime( '+1 day' ) ) );
 
         $response = ( new Api_Handler_Admin_Schedule_Refresh_Site() )->schedule_refresh_site( $request );
 

@@ -335,22 +335,27 @@ final class CliCommandTest extends TestCase {
      */
     #[DataProvider( 'provideTimes' )]
     public function testScheduleReadsTimesInTheSiteTimeZone( string $time ): void {
-        ( new Cli_Command() )->schedule( array( $time ) );
+        $next_year = (int) gmdate( 'Y' ) + 1;
+
+        ( new Cli_Command() )->schedule( array( $next_year . $time ) );
 
         $this->assertSame(
-            array( array( gmmktime( 20, 0, 0, 1, 31, 2099 ), 'force_refresh_scheduled_site_refresh', array( 'test-uuid' ) ) ),
+            array( array( gmmktime( 20, 0, 0, 1, 31, $next_year ), 'force_refresh_scheduled_site_refresh', array( 'test-uuid' ) ) ),
             self::$scheduled
         );
         $this->assertSame(
-            array( 'You\'ve successfully scheduled a site refresh for 2099-01-31 15:00:00 EST (America/New_York).' ),
+            array( "You've successfully scheduled a site refresh for {$next_year}-01-31 15:00:00 EST (America/New_York)." ),
             \WP_CLI::$successes
         );
     }
 
+    /**
+     * The test adds next year to these times, so that they're always in the future.
+     */
     public static function provideTimes(): array {
         return array(
-            'site time zone' => array( '2099-01-31 15:00' ),
-            'UTC'            => array( '2099-01-31T20:00:00Z' ),
+            'site time zone' => array( '-01-31 15:00' ),
+            'UTC'            => array( '-01-31T20:00:00Z' ),
         );
     }
 
@@ -383,9 +388,11 @@ final class CliCommandTest extends TestCase {
     public function testScheduleFailsWhenNotSaved(): void {
         self::$is_storage_writable = false;
 
+        $date = ( (int) gmdate( 'Y' ) + 1 ) . '-01-31';
+
         $this->assert_command_fails(
-            fn () => ( new Cli_Command() )->schedule( array( '2099-01-31 15:00' ) ),
-            'Failed to schedule refresh. "2099-01-31 15:00" was read as 2099-01-31 15:00:00 EST (America/New_York).'
+            fn () => ( new Cli_Command() )->schedule( array( "{$date} 15:00" ) ),
+            "Failed to schedule refresh. \"{$date} 15:00\" was read as {$date} 15:00:00 EST (America/New_York)."
         );
     }
 
