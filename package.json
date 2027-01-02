@@ -79,7 +79,7 @@
     "md-2-json": "^2.0.0",
     "postcss": "^8.5.35",
     "postcss-html": "^2.0.1",
-    "sass": "^1.109.0",
+    "sass": "^2.3.0",
     "sass-loader": "^17.2.0",
     "simple-git": "^4.3.0",
     "style-loader": "^4.0.0",
